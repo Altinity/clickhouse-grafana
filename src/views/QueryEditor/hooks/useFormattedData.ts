@@ -4,7 +4,21 @@ import { useSystemDatabases } from './useSystemDatabases';
 import { useAutocompleteData } from './useAutocompletionData';
 import { useEffect, useState } from 'react';
 
-export const useFormattedData = (query: CHQuery, datasource: CHDataSource, options?: any): [string, string | null] => {
+// The variable editor has no dashboard time range, but datasource.replace()
+// dereferences options.range.from/to, so without a range the query is never
+// interpolated and the generated SQL stays raw. Fall back to Grafana's default
+// picker window, which is what a dashboard without an explicit range uses.
+const variableEditorRange = () => ({
+  from: new Date(Date.now() - 6 * 60 * 60 * 1000),
+  to: new Date(),
+});
+
+export const useFormattedData = (
+  query: CHQuery,
+  datasource: CHDataSource,
+  options?: any,
+  isVariableEditor = false
+): [string, string | null] => {
   useSystemDatabases(datasource);
   useAutocompleteData(datasource);
   const [formattedData, setFormattedData] = useState(query.query);
@@ -12,7 +26,7 @@ export const useFormattedData = (query: CHQuery, datasource: CHDataSource, optio
 
   useEffect(() => {
     // Determine if we're in a context where template replacement is possible
-    const hasExecutionContext = (datasource.options?.range || options?.range);
+    const hasExecutionContext = datasource.options?.range || options?.range || isVariableEditor;
     const hasTemplateService = !!datasource.templateSrv;
 
     // replace() is a backend round trip and this effect fires on every query
@@ -22,8 +36,18 @@ export const useFormattedData = (query: CHQuery, datasource: CHDataSource, optio
     let stale = false;
 
     if (hasExecutionContext && hasTemplateService) {
+      // Prefer the options that actually carry a range: the datasource keeps
+      // its own options object, and in the variable editor neither of them has
+      // a range yet. Never mutate the datasource options in place.
+      const source = datasource.options?.range
+        ? datasource.options
+        : options?.range
+          ? options
+          : datasource.options || options || {};
+      const request = source.range ? source : { ...source, range: variableEditorRange() };
+
       // Normal dashboard mode - perform replacement
-      datasource.replace(datasource.options || options, query).then((replaced) => {
+      datasource.replace(request, query).then((replaced) => {
         if (stale) {
           return;
         }

@@ -7,6 +7,10 @@ from steps.panel.locators import locators
 from selenium.webdriver import ActionChains
 from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.common.by import By as SelectBy
+from selenium.common.exceptions import StaleElementReferenceException, TimeoutException
+from selenium.webdriver.support import expected_conditions as EC
+from selenium.webdriver.support.ui import WebDriverWait
+import time
 
 import steps.ui as ui
 
@@ -643,12 +647,25 @@ def get_dropdown_variable_values_set(self, variable_name):
     """Get dropdown values set."""
 
     with When("I open variable dropdown and read its options"):
+        option_xpath = "//*[@data-testid='data-testid Select option']"
         with delay():
             click_variable_dropdown(variable_name=variable_name)
-        options = self.context.driver.find_elements(
-            SelectBy.XPATH, "//*[@data-testid='data-testid Select option']"
-        )
-        values_from_options = {option.text.strip() for option in options if option.text.strip()}
+        # wait for the options to render; the fixed delay races the dropdown render
+        try:
+            WebDriverWait(self.context.driver, 10).until(
+                EC.visibility_of_any_elements_located((SelectBy.XPATH, option_xpath))
+            )
+        except TimeoutException:
+            pass  # no options (older Grafana) -> fall through to the keyboard walk below
+        # the options list can re-render while we read it, so re-query on staleness
+        values_from_options = set()
+        for _ in range(3):
+            try:
+                options = self.context.driver.find_elements(SelectBy.XPATH, option_xpath)
+                values_from_options = {option.text.strip() for option in options if option.text.strip()}
+                break
+            except StaleElementReferenceException:
+                time.sleep(0.2)
         locators.variable_dropdown(variable_name=variable_name).send_keys(Keys.ESCAPE)
 
     if values_from_options:

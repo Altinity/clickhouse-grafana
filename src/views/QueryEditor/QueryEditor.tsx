@@ -114,7 +114,9 @@ export function QueryEditorVariable(props: QueryEditorProps<CHDataSource, CHQuer
 
   const isAnnotationView = false
   const initializedQuery = initializeQueryDefaultsForVariables(processedQuery, isAnnotationView, datasource, onChange);
-  const [formattedData, error] = useFormattedData(initializedQuery, datasource);
+  // the variable editor has no dashboard time range, tell the hook so it can
+  // interpolate instead of showing the raw query (see useFormattedData)
+  const [formattedData, error] = useFormattedData(initializedQuery, datasource, undefined, true);
   const [editorMode, setEditorMode] = useState(initializedQuery.editorMode || EditorMode.Builder);
 
   useEffect(() => {

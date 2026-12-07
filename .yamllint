@@ -1,0 +1,17 @@
+# yamllint configuration used by pi-lens (it auto-detects this file; there is
+# no yamllint knob in .pi-lens.json). GitHub workflow matrices are intentionally
+# written as aligned one-line flow mappings, so the style rules that fight that
+# are off and the line limit is raised.
+extends: default
+
+rules:
+  line-length:
+    max: 1024
+    level: error
+  braces: disable
+  commas: disable
+  document-start: disable
+  truthy: disable
+  indentation:
+    spaces: consistent
+    indent-sequences: whatever

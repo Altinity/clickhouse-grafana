@@ -4,6 +4,35 @@ from selenium.webdriver.remote.webdriver import WebDriver
 from selenium.webdriver.common.by import By as SelectBy
 
 
+def _is_legacy(grafana_version):
+    """Grafana <= 10 uses react-beautiful-dnd and data-rbd-draggable-id."""
+    return (grafana_version is not None) and (int(grafana_version.split(".")[0]) <= 10)
+
+
+def _row_predicate(query_name, grafana_version=None):
+    """XPath predicate matching the ancestor that owns query row 'query_name'.
+
+    Grafana 11 through 13.1 wrap the row in a react-flow-dnd element carrying
+    data-rfd-draggable-id. From 13.2 the row moved out of that wrapper, which is
+    still rendered but no longer contains the editor, and Grafana tags the row
+    itself with data-stacked-editor-item-id instead. Grafana <= 10 uses
+    react-beautiful-dnd and data-rbd-draggable-id.
+
+    The condition has to sit on the target as an ancestor test rather than in
+    front of it. A leading-anchor locator of the form //anchor//target binds to
+    whichever wrapper matches and then searches inside it, so from 13.2 on it
+    latches onto the rfd wrapper, finds no editor in there and gives up. Asking
+    which of the target's own ancestors owns the row cannot latch onto the wrong
+    wrapper.
+    """
+    if _is_legacy(grafana_version):
+        return f"contains(@data-rbd-draggable-id, '{query_name}')"
+    return (
+        f"contains(@data-rfd-draggable-id, '{query_name}')"
+        f" or @data-stacked-editor-item-id='{query_name}'"
+    )
+
+
 class Locators:
     # Locators for panel page
 
@@ -39,23 +68,15 @@ class Locators:
 
         # modern Grafana generates opaque radio input ids (React useId), so anchor
         # on the radio input title; the input sits on top of its label and receives clicks
-        return driver.find_element(SelectBy.XPATH, f"//*[contains(@data-rfd-draggable-id, '{query_name}')]//input[@type='radio' and @title='SQL Editor']")
+        return driver.find_element(SelectBy.XPATH, f"//input[@type='radio' and @title='SQL Editor'][ancestor::*[{_row_predicate(query_name, grafana_version)}]]")
 
     def sql_editor_input(self, query_name, grafana_version=None):
         driver: WebDriver = current().context.driver
-        if not(grafana_version is None) and (int(grafana_version.split(".")[0]) <= 10):
-            search_class = "data-rbd-draggable-id"
-        else:
-            search_class = "data-rfd-draggable-id"
-        return driver.find_element(SelectBy.XPATH, f"//*[contains(@{search_class}, '{query_name}')]//*[@class='view-lines monaco-mouse-cursor-text']")
+        return driver.find_element(SelectBy.XPATH, f"//*[@class='view-lines monaco-mouse-cursor-text'][ancestor::*[{_row_predicate(query_name, grafana_version)}]]")
 
     def input_in_sql_editor(self, query_name='A', grafana_version=None):
         driver: WebDriver = current().context.driver
-        if not(grafana_version is None) and (int(grafana_version.split(".")[0]) <= 10):
-            search_class = "data-rbd-draggable-id"
-        else:
-            search_class = "data-rfd-draggable-id"
-        return driver.find_element(SelectBy.XPATH, f"//*[contains(@{search_class}, '{query_name}')]//*[@class='inputarea monaco-mouse-cursor-text']")
+        return driver.find_element(SelectBy.XPATH, f"//*[@class='inputarea monaco-mouse-cursor-text'][ancestor::*[{_row_predicate(query_name, grafana_version)}]]")
 
     @property
     def panel_title_textfield(self):
@@ -142,101 +163,53 @@ class Locators:
 
     def query_name_field(self, query_name, grafana_version=None):
         driver: WebDriver = current().context.driver
-        if not(grafana_version is None) and (int(grafana_version.split(".")[0]) <= 10):
-            search_class = "data-rbd-draggable-id"
-        else:
-            search_class = "data-rfd-draggable-id"
-        return driver.find_element(SelectBy.XPATH, f'//*[contains(@{search_class}, "{query_name}")]//button[@data-testid="query-name-div"]')
+        return driver.find_element(SelectBy.XPATH, f'//button[@data-testid="query-name-div"][ancestor::*[{_row_predicate(query_name, grafana_version)}]]')
 
     def query_name_textfield(self, query_name, grafana_version=None):
         driver: WebDriver = current().context.driver
-        if not(grafana_version is None) and (int(grafana_version.split(".")[0]) <= 10):
-            search_class = "data-rbd-draggable-id"
-        else:
-            search_class = "data-rfd-draggable-id"
-        return driver.find_element(SelectBy.XPATH, f'//*[contains(@{search_class}, "{query_name}")]//button[@data-testid="query-name-div"]//input')
+        return driver.find_element(SelectBy.XPATH, f'//button[@data-testid="query-name-div"]//input[ancestor::*[{_row_predicate(query_name, grafana_version)}]]')
 
     def duplicate_query_button(self, query_name, grafana_version=None):
         driver: WebDriver = current().context.driver
-        if not(grafana_version is None) and (int(grafana_version.split(".")[0]) <= 10):
-            search_class = "data-rbd-draggable-id"
-        else:
-            search_class = "data-rfd-draggable-id"
-        return driver.find_element(SelectBy.XPATH, f'//*[contains(@{search_class}, "{query_name}")]//button[@data-testid="data-testid Duplicate query"]')
+        return driver.find_element(SelectBy.XPATH, f'//button[@data-testid="data-testid Duplicate query"][ancestor::*[{_row_predicate(query_name, grafana_version)}]]')
 
     def hide_response_query_button(self, query_name, grafana_version=None):
         driver: WebDriver = current().context.driver
-        if not(grafana_version is None) and (int(grafana_version.split(".")[0]) <= 10):
-            search_class = "data-rbd-draggable-id"
-        else:
-            search_class = "data-rfd-draggable-id"
-        return driver.find_element(SelectBy.XPATH, f'//*[contains(@{search_class}, "{query_name}")]//button[@data-testid="data-testid Hide response"]')
+        return driver.find_element(SelectBy.XPATH, f'//button[@data-testid="data-testid Hide response"][ancestor::*[{_row_predicate(query_name, grafana_version)}]]')
 
     def delete_query_button(self, query_name, grafana_version=None):
         driver: WebDriver = current().context.driver
-        if not(grafana_version is None) and (int(grafana_version.split(".")[0]) <= 10):
-            search_class = "data-rbd-draggable-id"
-        else:
-            search_class = "data-rfd-draggable-id"
-        return driver.find_element(SelectBy.XPATH, f'//*[contains(@{search_class}, "{query_name}")]//button[@data-testid="data-testid Remove query"]')
+        return driver.find_element(SelectBy.XPATH, f'//button[@data-testid="data-testid Remove query"][ancestor::*[{_row_predicate(query_name, grafana_version)}]]')
 
     def expression_name_field(self, expression_name, grafana_version=None):
         driver: WebDriver = current().context.driver
-        if not(grafana_version is None) and (int(grafana_version.split(".")[0]) <= 10):
-            search_class = "data-rbd-draggable-id"
-        else:
-            search_class = "data-rfd-draggable-id"
-        return driver.find_element(SelectBy.XPATH, f'//*[contains(@{search_class}, "{expression_name}")]//button[@data-testid="query-name-div"]')
+        return driver.find_element(SelectBy.XPATH, f'//button[@data-testid="query-name-div"][ancestor::*[{_row_predicate(expression_name, grafana_version)}]]')
 
     def expression_name_textfield(self, expression_name, grafana_version=None):
         driver: WebDriver = current().context.driver
-        if not(grafana_version is None) and (int(grafana_version.split(".")[0]) <= 10):
-            search_class = "data-rbd-draggable-id"
-        else:
-            search_class = "data-rfd-draggable-id"
-        return driver.find_element(SelectBy.XPATH, f'//*[contains(@{search_class}, "{expression_name}")]//button[@data-testid="query-name-div"]//input')
+        return driver.find_element(SelectBy.XPATH, f'//button[@data-testid="query-name-div"]//input[ancestor::*[{_row_predicate(expression_name, grafana_version)}]]')
 
     def expression_query_button(self, expression_name, grafana_version=None):
         driver: WebDriver = current().context.driver
-        if not(grafana_version is None) and (int(grafana_version.split(".")[0]) <= 10):
-            search_class = "data-rbd-draggable-id"
-        else:
-            search_class = "data-rfd-draggable-id"
-        return driver.find_element(SelectBy.XPATH, f'//*[contains(@{search_class}, "{expression_name}")]//button[@data-testid="data-testid Duplicate query"]')
+        return driver.find_element(SelectBy.XPATH, f'//button[@data-testid="data-testid Duplicate query"][ancestor::*[{_row_predicate(expression_name, grafana_version)}]]')
 
     def hide_response_expression_button(self, expression_name, grafana_version=None):
         driver: WebDriver = current().context.driver
-        if not(grafana_version is None) and (int(grafana_version.split(".")[0]) <= 10):
-            search_class = "data-rbd-draggable-id"
-        else:
-            search_class = "data-rfd-draggable-id"
-        return driver.find_element(SelectBy.XPATH, f'//*[contains(@{search_class}, "{expression_name}")]//button[@data-testid="data-testid Hide response"]')
+        return driver.find_element(SelectBy.XPATH, f'//button[@data-testid="data-testid Hide response"][ancestor::*[{_row_predicate(expression_name, grafana_version)}]]')
 
     def delete_expression_button(self, expression_name, grafana_version=None):
         driver: WebDriver = current().context.driver
-        if not(grafana_version is None) and (int(grafana_version.split(".")[0]) <= 10):
-            search_class = "data-rbd-draggable-id"
-        else:
-            search_class = "data-rfd-draggable-id"
-        return driver.find_element(SelectBy.XPATH, f'//*[contains(@{search_class}, "{expression_name}")]//button[@data-testid="data-testid Remove query"]')
+        return driver.find_element(SelectBy.XPATH, f'//button[@data-testid="data-testid Remove query"][ancestor::*[{_row_predicate(expression_name, grafana_version)}]]')
 
     def expression_operation_dropdown(self, expression_name, grafana_version=None):
         driver: WebDriver = current().context.driver
-        if not(grafana_version is None) and (int(grafana_version.split(".")[0]) <= 10):
-            search_class = "data-rbd-draggable-id"
-        else:
-            search_class = "data-rfd-draggable-id"
         return driver.find_element(SelectBy.XPATH,
-                                   f'//*[contains(@{search_class}, "{expression_name}")]//div[contains(@class, "grafana-select-value-container")]')
+                                   f'//div[contains(@class, "grafana-select-value-container[ancestor::*[{_row_predicate(expression_name, grafana_version)}]]")]')
 
     def expression_textfield(self, expression_name, grafana_version=None):
         driver: WebDriver = current().context.driver
-        if not(grafana_version is None) and (int(grafana_version.split(".")[0]) <= 10):
-            search_class = "data-rbd-draggable-id"
-        else:
-            search_class = "data-rfd-draggable-id"
         return driver.find_element(SelectBy.XPATH,
-                                   f'//*[contains(@{search_class}, "{expression_name}")]//div[contains(@class, "grafana-select-value-container")]')
+                                   f'//div[contains(@class, "grafana-select-value-container[ancestor::*[{_row_predicate(expression_name, grafana_version)}]]")]')
 
     @property
     def time_picker_button(self):
@@ -260,11 +233,7 @@ class Locators:
 
     def data_source_picker(self, query_name, grafana_version=None):
         driver: WebDriver = current().context.driver
-        if not(grafana_version is None) and (int(grafana_version.split(".")[0]) <= 10):
-            search_class = "data-rbd-draggable-id"
-        else:
-            search_class = "data-rfd-draggable-id"
-        return driver.find_element(SelectBy.XPATH, f'//*[contains(@{search_class}, "{query_name}")]//input[@data-testid="data-testid Select a data source"]')
+        return driver.find_element(SelectBy.XPATH, f'//input[@data-testid="data-testid Select a data source"][ancestor::*[{_row_predicate(query_name, grafana_version)}]]')
 
     @property
     def apply_button(self):

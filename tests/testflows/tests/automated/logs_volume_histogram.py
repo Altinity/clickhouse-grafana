@@ -13,8 +13,11 @@ import steps.ui as ui
 
 from requirements.requirements import *
 
-# regression.py runs on the host and the clickhouse service publishes 8123
-CLICKHOUSE_HTTP = "http://localhost:8123/"
+# regression.py runs on the host and the clickhouse service publishes 8123.
+# 127.0.0.1 instead of localhost: where localhost resolves to ::1 first (macOS with
+# OrbStack, for one) the published port is IPv4-only and the connection is reset
+# before ClickHouse can answer.
+CLICKHOUSE_HTTP = os.environ.get("CLICKHOUSE_HTTP", "http://127.0.0.1:8123/")
 
 DATASOURCE_UID = "P7E099F39B84EA795"
 LOGS_LIMIT = 1000

@@ -46,8 +46,13 @@ export const transformObject = (obj: any): any => {
   return obj;
 };
 
+// Scalar leaf values that reach log labels: objects and arrays are
+// stringified by stringifyIfObject / flattenDeep, so only primitives
+// survive into the label map.
+export type FieldLabelValue = string | number | boolean | null | undefined;
+
 export interface FieldRenderResult {
-  labels: Record<string, any>;   // entries to add to the log labels (expand/single)
+  labels: Record<string, FieldLabelValue>;   // entries to add to the log labels (expand/single)
   bodyAppend?: string;           // text to append to the message body (raw), e.g. "col={json}"
   hidden?: boolean;              // true for hide
 }
@@ -85,7 +90,7 @@ export const pathStyleForType = (chType: string): PathStyle => {
   return 'bracket';
 };
 
-const flattenDeep = (prefix: string, value: any, levelsLeft: number, out: Record<string, any>, pathStyle: PathStyle = 'bracket'): void => {
+const flattenDeep = (prefix: string, value: any, levelsLeft: number, out: Record<string, FieldLabelValue>, pathStyle: PathStyle = 'bracket'): void => {
   if (value && typeof value === 'object' && !Array.isArray(value)) {
     if (levelsLeft <= 0) {
       out[prefix] = JSON.stringify(value);
@@ -104,8 +109,8 @@ const flattenDeep = (prefix: string, value: any, levelsLeft: number, out: Record
   }
 };
 
-export const expandFieldDeep = (colName: string, value: any, maxDepth: number = DEFAULT_EXPAND_DEPTH, pathStyle: PathStyle = 'bracket'): Record<string, any> => {
-  const out: Record<string, any> = {};
+export const expandFieldDeep = (colName: string, value: any, maxDepth: number = DEFAULT_EXPAND_DEPTH, pathStyle: PathStyle = 'bracket'): Record<string, FieldLabelValue> => {
+  const out: Record<string, FieldLabelValue> = {};
   flattenDeep(colName, value, maxDepth, out, pathStyle);
   return out;
 };

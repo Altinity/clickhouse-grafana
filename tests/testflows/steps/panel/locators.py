@@ -80,7 +80,14 @@ class Locators:
     @property
     def query_inspector_button(self):
         driver: WebDriver = current().context.driver
-        return driver.find_element(SelectBy.CSS_SELECTOR, "[data-testid='data-testid Query inspector button'], [aria-label='Query inspector button']")
+        # Grafana >= 13.2 labels this button "Query inspector" and drops the
+        # data-testid, so keep all three spellings in the selector list.
+        return driver.find_element(
+            SelectBy.CSS_SELECTOR,
+            "[data-testid='data-testid Query inspector button'], "
+            "[aria-label='Query inspector button'], "
+            "[aria-label='Query inspector']",
+        )
 
     @property
     def query_inspector_refresh_button(self):
@@ -288,7 +295,16 @@ class Locators:
     @property
     def run_query_button(self):
         driver: WebDriver = current().context.driver
-        return driver.find_element(SelectBy.XPATH, f'//div[contains(@id, "A")]//button')
+        # This button belongs to the plugin's query editor header, not to Grafana.
+        # The old locator //div[contains(@id, "A")]//button anchored on a query
+        # editor row whose id carried the query letter; Grafana >= 13.2 no longer
+        # renders such an id (the only match left is span#_r_a1_-query:A, which
+        # holds no buttons), so the lookup came up empty. Anchor on the button's
+        # own label instead - Grafana's own buttons read "Run query", with a
+        # lower-case q, so they cannot be confused with ours.
+        return driver.find_element(
+            SelectBy.XPATH, "//button[contains(normalize-space(.), 'Run Query')]"
+        )
 
     @property
     def data_is_missing_text(self):

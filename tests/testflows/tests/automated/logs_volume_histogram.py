@@ -3,8 +3,11 @@ import json
 import time
 import urllib.parse
 import urllib.request
+from collections.abc import Callable
+from typing import cast
 
 from testflows.core import *
+from testflows.core import TestStep
 from testflows.asserts import error
 
 from selenium.webdriver.common.by import By as SelectBy
@@ -18,6 +21,11 @@ from requirements.requirements import *
 # OrbStack, for one) the published port is IPv4-only and the connection is reset
 # before ClickHouse can answer.
 CLICKHOUSE_HTTP = os.environ.get("CLICKHOUSE_HTTP", "http://127.0.0.1:8123/")
+
+# CLICKHOUSE_HTTP is operator-controlled, and urllib.request.urlopen would happily open
+# file:// and ftp:// as well. Reject anything that is not plain HTTP before it is used.
+if not CLICKHOUSE_HTTP.startswith(("http://", "https://")):
+    raise ValueError(f"CLICKHOUSE_HTTP must be an http(s) URL, got {CLICKHOUSE_HTTP!r}")
 
 DATASOURCE_UID = "P7E099F39B84EA795"
 LOGS_LIMIT = 1000
@@ -64,12 +72,20 @@ def aggregate_in_query_log(started_at):
     )
 
 
-@TestStep
-def clickhouse_query(self, sql):
+def _clickhouse_query(self, sql: str) -> str:
     """Run a query against the ClickHouse HTTP interface and return its output."""
     request = urllib.request.Request(CLICKHOUSE_HTTP, data=sql.encode("utf-8"))
     with urllib.request.urlopen(request, timeout=60) as response:
         return response.read().decode("utf-8").strip()
+
+
+# testflows ships no py.typed or stubs, and TestStep.__call__ is an unannotated
+# dual-purpose method: it returns self when wrapping a function and whatever the
+# wrapped test returns when running one. pyright therefore types any @TestStep name
+# as the union of every branch __call__ can reach. Building the step explicitly and
+# casting it back to a plain callable keeps the registration identical while giving
+# call sites the real return type.
+clickhouse_query = cast("Callable[..., str]", TestStep(_clickhouse_query))
 
 
 @TestStep(When)
@@ -208,7 +224,7 @@ def explore_logs_histogram_counts_more_than_the_logs_limit(self):
     with When("I wait for the histogram legend to render"):
         wait_for_histogram_legend()
 
-    aggregate_sql = None
+    aggregate_sql: str | None = None
 
     with And("I take the aggregate query ClickHouse ran"):
         query_log_filter = aggregate_in_query_log(self.context.logs_volume_started_at)
@@ -220,6 +236,9 @@ def explore_logs_histogram_counts_more_than_the_logs_limit(self):
                     "ORDER BY event_time DESC LIMIT 1 FORMAT TabSeparatedRaw"
                 )
                 assert aggregate_sql, error()
+
+        # retries() may yield nothing at all, in which case aggregate_sql is still None
+        assert aggregate_sql, error("no aggregate query found in query_log")
 
         # the plugin appends 'FORMAT JSON', which cannot stay inside a subquery
         aggregate_sql = aggregate_sql.strip().rstrip(";").strip()

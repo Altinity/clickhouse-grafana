@@ -286,6 +286,36 @@ def wait_datasource_in_datasource_dropdown(self, datasource_name):
 
 
 @TestStep(When)
+def panel_supports_mixed_datasource(self) -> bool:
+    """Check whether the panel data source picker offers the Mixed data source.
+
+    Grafana 13.4 dropped the panel level Mixed option: the new query editor
+    gives every query its own data source, so a test that needs a mixed panel
+    has to ask rather than assume the option is there.
+    """
+    click_select_datasource_button()
+    search = current().context.driver.switch_to.active_element
+    search.clear()
+    search.send_keys('-- Mixed --')
+    supported = True
+    try:
+        wait_datasource_in_datasource_dropdown(datasource_name='-- Mixed --')
+    except TimeoutException:
+        supported = False
+
+    try:
+        # The picker keeps the filter text when it closes, so clearing it here is
+        # what lets the caller type its own data source name afterwards.
+        current().context.driver.switch_to.active_element.clear()
+    except WebDriverException:
+        pass
+
+    click_select_datasource_button()  # the picker is a toggle, clicking it closes the menu
+
+    return supported
+
+
+@TestStep(When)
 def select_datasource_in_panel_view(self, datasource_name):
     """Select datasource in datasource dropdown."""
     with By("clicking datasource dropdown"):
@@ -293,7 +323,11 @@ def select_datasource_in_panel_view(self, datasource_name):
     with By(f"typing {datasource_name} into the datasource picker search"):
         # newer Grafana renders only the first page of datasource cards,
         # so filter the picker list before waiting for the card
-        self.context.driver.switch_to.active_element.send_keys(datasource_name)
+        # the picker keeps its filter text between openings,
+        # so typing has to replace it rather than append to it
+        search = self.context.driver.switch_to.active_element
+        search.clear()
+        search.send_keys(datasource_name)
     with By(f"waiting datasource={datasource_name} in datasource dropdown"):
         wait_datasource_in_datasource_dropdown(datasource_name=datasource_name)
     with delay():
@@ -483,9 +517,9 @@ def enter_time(self, time_from, time_to):
 def enter_data_source_for_query(self, query_name, datasource_name):
     """Enter data source for query."""
 
-    locators.data_source_picker(query_name=query_name, grafana_version=self.context.grafana_version).send_keys(datasource_name)
-    locators.data_source_picker(query_name=query_name, grafana_version=self.context.grafana_version).send_keys(Keys.ENTER)
-
+    picker = locators.data_source_picker(query_name=query_name, grafana_version=self.context.grafana_version)
+    picker.send_keys(datasource_name)
+    picker.send_keys(Keys.ENTER)
 
 @TestStep(When)
 def click_apply_button(self):

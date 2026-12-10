@@ -154,7 +154,12 @@ class Locators:
     @property
     def add_query_button(self):
         driver: WebDriver = current().context.driver
-        return driver.find_element(SelectBy.CSS_SELECTOR, "[data-testid='data-testid query-tab-add-query']")
+        # Grafana 13.4 dropped the query tab bar the button used to live in and
+        # renders it as an icon button labelled 'Add query' instead.
+        return driver.find_element(
+            SelectBy.CSS_SELECTOR,
+            "[data-testid='data-testid query-tab-add-query'], button[aria-label='Add query']",
+        )
 
     @property
     def expression_button(self):

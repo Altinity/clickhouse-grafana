@@ -5,7 +5,8 @@ from selenium.webdriver import ActionChains
 from steps.dashboard.locators import locators
 from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.common.by import By as SelectBy
-from selenium.common.exceptions import NoSuchElementException, TimeoutException
+from selenium.common.exceptions import NoSuchElementException, StaleElementReferenceException, TimeoutException
+from selenium.webdriver.support.ui import WebDriverWait
 
 import steps.ui as ui
 
@@ -785,6 +786,38 @@ def double_click_on_panel(self):
     ).perform()
 
 
+def _panel_alert_state():
+    """Alert state of the panel bell indicator, or None when there is none.
+
+    Up to Grafana 13.1 the panel header shows a heart for OK and a broken heart
+    for alerting. From 13.4 (@grafana/scenes 9) it shows the same bell for
+    every state and exposes the state name only in the indicator's tooltip, so
+    hover it and read the tooltip it describes itself with.
+    """
+    driver = current().context.driver
+    item_xpath = "//*[contains(@class,'panel-header-item')][.//*[@data-testid='icon-bell']]"
+
+    if not driver.find_elements(SelectBy.XPATH, item_xpath):
+        return None
+
+    def hover_and_read(d):
+        item = d.find_element(SelectBy.XPATH, item_xpath)
+        ActionChains(d).move_to_element(item).perform()
+        tooltip_id = item.get_attribute("aria-describedby")
+        if not tooltip_id:
+            return False
+        tooltips = d.find_elements(SelectBy.ID, tooltip_id)
+        text = tooltips[0].text.strip() if tooltips else ""
+        return text or False
+
+    try:
+        return WebDriverWait(
+            driver, 5, ignored_exceptions=(StaleElementReferenceException,)
+        ).until(hover_and_read)
+    except TimeoutException:
+        return None
+
+
 @TestStep(When)
 def check_green_alert_for_panel(self):
     """Check that panel title contains green alert."""
@@ -796,7 +829,7 @@ def check_green_alert_for_panel(self):
             return True
 
         except:
-            return False
+            return _panel_alert_state() == "ok"
 
 
 @TestStep(When)
@@ -810,4 +843,4 @@ def check_red_alert_for_panel(self):
             return True
 
         except:
-            return False
+            return _panel_alert_state() == "alerting"

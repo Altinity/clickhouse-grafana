@@ -75,10 +75,9 @@ def mixed_data_sources(self):
             # panel level picker, and without a panel level data source the query
             # editor refuses to add a second query at all, so there is nothing
             # left for this scenario to drive on those versions.
-            if not panel.panel_supports_mixed_datasource():
+            if not panel.select_mixed_datasource_or_skip():
                 skip(reason="Grafana removed panel level mixed data sources")
                 return
-            panel.select_datasource_in_panel_view(datasource_name='-- Mixed --')
 
     with When("I add query"):
         with delay():

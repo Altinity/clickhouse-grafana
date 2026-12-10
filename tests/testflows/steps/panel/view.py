@@ -286,33 +286,27 @@ def wait_datasource_in_datasource_dropdown(self, datasource_name):
 
 
 @TestStep(When)
-def panel_supports_mixed_datasource(self) -> bool:
-    """Check whether the panel data source picker offers the Mixed data source.
+def select_mixed_datasource_or_skip(self) -> bool:
+    """Select the panel level Mixed data source, if this Grafana has one.
 
     Grafana 13.4 dropped the panel level Mixed option: the new query editor
-    gives every query its own data source, so a test that needs a mixed panel
-    has to ask rather than assume the option is there.
+    gives every query its own data source. Probing first and letting the caller
+    pick it after cannot work - the picker keeps the filter text from the probe,
+    so the second typing finds nothing - hence a single round of typing here.
     """
     click_select_datasource_button()
     search = current().context.driver.switch_to.active_element
     search.clear()
     search.send_keys('-- Mixed --')
-    supported = True
     try:
         wait_datasource_in_datasource_dropdown(datasource_name='-- Mixed --')
     except TimeoutException:
-        supported = False
+        click_select_datasource_button()  # the picker is a toggle, clicking it closes the menu
+        return False
 
-    try:
-        # The picker keeps the filter text when it closes, so clearing it here is
-        # what lets the caller type its own data source name afterwards.
-        current().context.driver.switch_to.active_element.clear()
-    except WebDriverException:
-        pass
-
-    click_select_datasource_button()  # the picker is a toggle, clicking it closes the menu
-
-    return supported
+    with delay():
+        click_datasource_in_select_datasource_dropdown(datasource_name='-- Mixed --')
+    return True
 
 
 @TestStep(When)

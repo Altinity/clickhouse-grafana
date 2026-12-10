@@ -1,4 +1,4 @@
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {CoreApp, QueryEditorProps} from '@grafana/data';
 import {CHDataSource} from '../../datasource/datasource';
 import {CHDataSourceOptions, CHQuery, DatasourceMode, EditorMode} from '../../types/types';
@@ -17,22 +17,38 @@ export function QueryEditor(props: QueryEditorProps<CHDataSource, CHQuery, CHDat
   const { datasource, query, onChange, onRunQuery, data } = props;
   const isAnnotationView = !props.app;
   const initializedQuery = initializeQueryDefaults(query, isAnnotationView, datasource, onChange);
+
+
+
   const [formattedData, error] = useFormattedData(initializedQuery, datasource, data?.request);
   const { data: autocompleteData, hasPermissionError } = useAutocompleteData(datasource);
 
   useEffect(() => {
-    if (formattedData !== initializedQuery.query) {
+    // Compare with the stored formatted text, not with the raw query: interpolation
+    // always prepends the dashboard comment, so a raw query never equals the
+    // interpolated one and this effect would push a new query on every pass.
+    if (formattedData !== initializedQuery.formattedQuery) {
       onChange({ ...initializedQuery, formattedQuery: formattedData })
     }
 
     // eslint-disable-next-line
-  }, [formattedData, initializedQuery.query]);
+  }, [formattedData, initializedQuery.query, initializedQuery.formattedQuery]);
 
   const [editorMode, setEditorMode] = useState(initializedQuery.editorMode || EditorMode.Builder);
   useQueryState(query, onChange, datasource);
 
-  const onSqlChange = (sql: string) => onChange({ ...initializedQuery, query: sql });
-  const onFieldChange = (field: any) => onChange({ ...initializedQuery, [field.fieldName]: field.value });
+  // Everything the editor shows is derived from the query now, so each emission has to be
+  // measured against the newest query, not the one this closure happened to capture.
+  const latestQuery = useRef(initializedQuery);
+  latestQuery.current = initializedQuery;
+
+  const onSqlChange = (sql: string) => {
+    // Push the text even when it looks unchanged: Monaco re-seats its model from the value
+    // prop, and only a push moves the stored text forward. Read the newest query, because
+    // this callback may come from a render that predates a field toggle.
+    onChange({ ...latestQuery.current, query: sql });
+  };
+  const onFieldChange = (field: any) => onChange({ ...latestQuery.current, [field.fieldName]: field.value });
   const onTriggerQuery = () => onRunQuery();
 
   // @ts-ignore
@@ -120,16 +136,29 @@ export function QueryEditorVariable(props: QueryEditorProps<CHDataSource, CHQuer
   const [editorMode, setEditorMode] = useState(initializedQuery.editorMode || EditorMode.Builder);
 
   useEffect(() => {
-    if (formattedData !== initializedQuery.query) {
+    // Compare with the stored formatted text, not with the raw query: interpolation
+    // always prepends the dashboard comment, so a raw query never equals the
+    // interpolated one and this effect would push a new query on every pass.
+    if (formattedData !== initializedQuery.formattedQuery) {
       onChange({ ...initializedQuery, formattedQuery: formattedData })
     }
 
     // eslint-disable-next-line
-  }, [formattedData, initializedQuery.query]);
+  }, [formattedData, initializedQuery.query, initializedQuery.formattedQuery]);
 
   useQueryState(query, onChange, datasource);
-  const onSqlChange = (sql: string) => onChange({ ...initializedQuery, query: sql });
-  const onFieldChange = (field: any) => onChange({ ...initializedQuery, [field.fieldName]: field.value });
+  // Everything the editor shows is derived from the query now, so each emission has to be
+  // measured against the newest query, not the one this closure happened to capture.
+  const latestQuery = useRef(initializedQuery);
+  latestQuery.current = initializedQuery;
+
+  const onSqlChange = (sql: string) => {
+    // Push the text even when it looks unchanged: Monaco re-seats its model from the value
+    // prop, and only a push moves the stored text forward. Read the newest query, because
+    // this callback may come from a render that predates a field toggle.
+    onChange({ ...latestQuery.current, query: sql });
+  };
+  const onFieldChange = (field: any) => onChange({ ...latestQuery.current, [field.fieldName]: field.value });
   const onTriggerQuery = () => onRunQuery();
 
   // @ts-ignore

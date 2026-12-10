@@ -13,6 +13,14 @@ const variableEditorRange = () => ({
   to: new Date(),
 });
 
+// Only the range of a request matters for interpolation, and the request object is
+// rebuilt on every render, so it is reduced to primitives for the effect deps.
+const rangeValueOf = (source: any): string => {
+  const stamp = (value: any) =>
+    typeof value?.valueOf === 'function' ? String(value.valueOf()) : String(value ?? '');
+  return stamp(source?.range?.from) + '>' + stamp(source?.range?.to);
+};
+
 export const useFormattedData = (
   query: CHQuery,
   datasource: CHDataSource,
@@ -23,6 +31,12 @@ export const useFormattedData = (
   useAutocompleteData(datasource);
   const [formattedData, setFormattedData] = useState(query.query);
   const [error, setError] = useState<string | null>(null);
+
+  // The query prop is rebuilt on every render, so depending on its identity re-ran
+  // this effect - and with it a backend round trip - after every single render.
+  const { formattedQuery: _storedFormattedQuery, ...interpolatedFields } = query;
+  const queryKey = JSON.stringify(interpolatedFields);
+  const rangeKey = [rangeValueOf(datasource.options), rangeValueOf(options)].join('~');
 
   useEffect(() => {
     // Determine if we're in a context where template replacement is possible
@@ -77,7 +91,7 @@ export const useFormattedData = (
       stale = true;
     };
     // eslint-disable-next-line
-  }, [query, datasource.name, datasource.options, options, datasource.templateSrv]);
+  }, [queryKey, rangeKey, datasource.name, datasource.options, datasource.templateSrv, isVariableEditor]);
 
   return [formattedData, error];
 };

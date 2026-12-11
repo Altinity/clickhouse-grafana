@@ -12,6 +12,43 @@ from steps.connections.datasources.altinity_edit.locators import locators
 import steps.ui as ui
 
 
+SELECT_OPTION_XPATH = (
+    "//*[@data-testid='data-testid Select option' or @aria-label='Select option' or @role='option']"
+)
+
+
+@TestStep(When)
+def select_default_value_option(self, field_label, value, timeout=30):
+    """Pick `value` in the default values Select labelled `field_label`.
+
+    The column options are fetched asynchronously from system.columns after the
+    "Use default values" toggle, and the Select has allowCustomValue=false, so
+    typing the value and pressing ENTER before they load silently selects nothing.
+    Wait for the exact option, click it and check it is shown as selected.
+    """
+    driver = self.context.driver
+    field_xpath = f'//*[./text()="{field_label}"]/..'
+    # case-insensitive exact match: scenarios pass e.g. "timestamp" for the "TimeStamp" option
+    lower = lambda expr: f"translate(normalize-space({expr}), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz')"
+    option_xpath = f'{SELECT_OPTION_XPATH}[{lower(".")}="{value.lower()}"]'
+    # the selected value is rendered as an element whose whole text is the value,
+    # which neither the field label nor the placeholder can satisfy
+    selected_xpath = f'{field_xpath}//div[{lower(".")}="{value.lower()}"]'
+
+    for attempt in retries(timeout=timeout, delay=1):
+        with attempt:
+            field_input = driver.find_element(SelectBy.XPATH, f"{field_xpath}//input")
+            driver.execute_script("arguments[0].click();", field_input)
+            field_input.send_keys(Keys.CONTROL + "a")
+            field_input.send_keys(value)
+            WebDriverWait(driver, 5).until(
+                EC.element_to_be_clickable((SelectBy.XPATH, option_xpath))
+            ).click()
+            WebDriverWait(driver, 5).until(
+                EC.visibility_of_element_located((SelectBy.XPATH, selected_xpath))
+            )
+
+
 @TestStep(Then)
 def check_alert_success(self):
     """Check save and test button returns success alert."""
@@ -357,78 +394,60 @@ def enter_server_name(self, server_name=None):
 def enter_column_timestamp_type(self, column_timestamp_type):
     """Enter column timestamp type."""
 
-    self.context.driver.execute_script("arguments[0].click();", locators.column_timestamp_type_field)
-    locators.column_timestamp_type_field.send_keys(column_timestamp_type)
-    locators.column_timestamp_type_field.send_keys(Keys.ENTER)
+    select_default_value_option(field_label='Column timestamp type', value=column_timestamp_type)
 
 
 @TestStep(When)
 def enter_datetime_field(self, datetime):
     """Enter datetime field."""
 
-    self.context.driver.execute_script("arguments[0].click();", locators.datetime_field)
-    locators.datetime_field.send_keys(datetime)
-    locators.datetime_field.send_keys(Keys.ENTER)
+    select_default_value_option(field_label='Datetime Field', value=datetime)
 
 
 @TestStep(When)
 def enter_timestamp_field(self, timestamp):
     """Enter timestamp field."""
 
-    self.context.driver.execute_script("arguments[0].click();", locators.timestamp_field)
-    locators.timestamp_field.send_keys(timestamp)
-    locators.timestamp_field.send_keys(Keys.ENTER)
+    select_default_value_option(field_label='Timestamp (Uint32) Field', value=timestamp)
 
 
 @TestStep(When)
 def enter_datetime64_field(self, datetime64):
     """Enter datetime64 field."""
 
-    self.context.driver.execute_script("arguments[0].click();", locators.datetime64_field)
-    locators.datetime64_field.send_keys(datetime64)
-    locators.datetime64_field.send_keys(Keys.ENTER)
+    select_default_value_option(field_label='Datetime64 Field', value=datetime64)
 
 
 @TestStep(When)
 def enter_float_field(self, float):
     """Enter float field."""
 
-    self.context.driver.execute_script("arguments[0].click();", locators.float_field)
-    locators.float_field.send_keys(float)
-    locators.float_field.send_keys(Keys.ENTER)
+    select_default_value_option(field_label='Float Field', value=float)
 
 @TestStep(When)
 def enter_timestamp_64_3_field(self, timestamp_64_3):
     """Enter Timestamp64(3) field."""
 
-    self.context.driver.execute_script("arguments[0].click();", locators.timestamp_64_3_field)
-    locators.timestamp_64_3_field.send_keys(timestamp_64_3)
-    locators.timestamp_64_3_field.send_keys(Keys.ENTER)
+    select_default_value_option(field_label='Timestamp64(3) Field', value=timestamp_64_3)
 
 @TestStep(When)
 def enter_timestamp_64_6_field(self, timestamp_64_6):
     """Enter Timestamp64(6) field."""
 
-    self.context.driver.execute_script("arguments[0].click();", locators.timestamp_64_6_field)
-    locators.timestamp_64_6_field.send_keys(timestamp_64_6)
-    locators.timestamp_64_6_field.send_keys(Keys.ENTER)
+    select_default_value_option(field_label='Timestamp64(6) Field', value=timestamp_64_6)
 
 @TestStep(When)
 def enter_timestamp_64_9_field(self, timestamp_64_9):
     """Enter Timestamp64(9) field."""
 
-    self.context.driver.execute_script("arguments[0].click();", locators.timestamp_64_9_field)
-    locators.timestamp_64_9_field.send_keys(timestamp_64_9)
-    locators.timestamp_64_9_field.send_keys(Keys.ENTER)
+    select_default_value_option(field_label='Timestamp64(9) Field', value=timestamp_64_9)
 
 
 @TestStep(When)
 def enter_date_field(self, date):
     """Enter date field."""
 
-    self.context.driver.execute_script("arguments[0].click();", locators.date_field)
-    locators.date_field.send_keys(date)
-    locators.date_field.send_keys(Keys.ENTER)
+    select_default_value_option(field_label='Date Field', value=date)
 
 @TestStep(When)
 def select_adhoc_query(self):

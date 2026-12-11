@@ -136,9 +136,7 @@ export function QueryEditorVariable(props: QueryEditorProps<CHDataSource, CHQuer
   const [editorMode, setEditorMode] = useState(initializedQuery.editorMode || EditorMode.Builder);
 
   useEffect(() => {
-    // Compare with the stored formatted text, not with the raw query: interpolation
-    // always prepends the dashboard comment, so a raw query never equals the
-    // interpolated one and this effect would push a new query on every pass.
+    // Compare against the stored formatted text: interpolation always adds a prefix.
     if (formattedData !== initializedQuery.formattedQuery) {
       onChange({ ...initializedQuery, formattedQuery: formattedData })
     }
@@ -147,15 +145,12 @@ export function QueryEditorVariable(props: QueryEditorProps<CHDataSource, CHQuer
   }, [formattedData, initializedQuery.query, initializedQuery.formattedQuery]);
 
   useQueryState(query, onChange, datasource);
-  // Everything the editor shows is derived from the query now, so each emission has to be
-  // measured against the newest query, not the one this closure happened to capture.
+  // Measured against the newest query, not the one this closure captured.
   const latestQuery = useRef(initializedQuery);
   latestQuery.current = initializedQuery;
 
   const onSqlChange = (sql: string) => {
-    // Push the text even when it looks unchanged: Monaco re-seats its model from the value
-    // prop, and only a push moves the stored text forward. Read the newest query, because
-    // this callback may come from a render that predates a field toggle.
+    // Always push: Monaco re-seats its model from the value prop.
     onChange({ ...latestQuery.current, query: sql });
   };
   const onFieldChange = (field: any) => onChange({ ...latestQuery.current, [field.fieldName]: field.value });

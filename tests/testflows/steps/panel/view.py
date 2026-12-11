@@ -315,9 +315,7 @@ def select_datasource_in_panel_view(self, datasource_name):
     with By("clicking datasource dropdown"):
         click_select_datasource_button()
     with By(f"typing {datasource_name} into the datasource picker search"):
-        # newer Grafana renders only the first page of datasource cards,
-        # so filter the picker list before waiting for the card
-        # the picker keeps its filter text between openings,
+        # the picker keeps its filter text, so replace it rather than append to it
         # so typing has to replace it rather than append to it
         search = self.context.driver.switch_to.active_element
         search.clear()

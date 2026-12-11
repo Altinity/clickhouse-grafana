@@ -7,7 +7,7 @@ on:
       - main
   pull_request:
     branches:
-      - "*"
+      - '*'
 
 permissions:
   contents: read
@@ -95,35 +95,39 @@ jobs:
     timeout-minutes: 60
 
     env:
-      SKIP_BUILDERS: "1"
+      SKIP_BUILDERS: '1'
 
     strategy:
       fail-fast: false
       matrix:
         suite:
-          - { group: window-functions,              name: window_functions }
-          - { group: sql-editor,                    name: sql_editor }
+          - { group: window-functions, name: window_functions }
+          - { group: sql-editor, name: sql_editor }
           - { group: data-source-setup-connections, name: data_source_setup_connections }
-          - { group: data-source-setup-defaults,    name: data_source_setup_defaults }
-          - { group: e2e,                           name: e2e }
-          - { group: query-options,                 name: query_options }
-          - { group: functions,                     name: functions }
-          - { group: macros,                        name: macros }
-          - { group: adhoc-macro,                   name: adhoc_macro }
-          - { group: unified-alerts,                name: unified_alerts }
-          - { group: template-variables-editor,     name: template_variables_editor }
+          - { group: data-source-setup-defaults, name: data_source_setup_defaults }
+          - { group: e2e, name: e2e }
+          - { group: query-options, name: query_options }
+          - { group: functions, name: functions }
+          - { group: macros, name: macros }
+          - { group: adhoc-macro, name: adhoc_macro }
+          - { group: unified-alerts, name: unified_alerts }
+          - { group: template-variables-editor, name: template_variables_editor }
           # legacy_alerts always runs against its own pinned Grafana 10.4.3
           # service, so it lives only in this leg, sharded to cut the wall-clock tail.
-          - { group: legacy-alerts-1, name: legacy_alerts, scenario: "check_red_alert,check_green_alert" }
-          - { group: legacy-alerts-2, name: legacy_alerts, scenario: "check_green_into_red_alert,check_red_into_green_alert" }
-          - { group: conditional-test,              name: conditional_test }
-          - { group: search-filter,                 name: search_filter }
-          - { group: flamegraph-and-tracing,        name: flamegraph_and_tracing }
-          - { group: limited-access,                name: limited_access }
-          - { group: worldmap-and-table-format,     name: worldmap_and_table_format }
-          - { group: log-context,                   name: log_context }
-          - { group: advanced-logs-fields,          name: advanced_logs_fields }
-          - { group: logs-volume-histogram,         name: logs_volume_histogram }
+          - { group: legacy-alerts-1, name: legacy_alerts, scenario: 'check_red_alert,check_green_alert' }
+          - {
+              group: legacy-alerts-2,
+              name: legacy_alerts,
+              scenario: 'check_green_into_red_alert,check_red_into_green_alert',
+            }
+          - { group: conditional-test, name: conditional_test }
+          - { group: search-filter, name: search_filter }
+          - { group: flamegraph-and-tracing, name: flamegraph_and_tracing }
+          - { group: limited-access, name: limited_access }
+          - { group: worldmap-and-table-format, name: worldmap_and_table_format }
+          - { group: log-context, name: log_context }
+          - { group: advanced-logs-fields, name: advanced_logs_fields }
+          - { group: logs-volume-histogram, name: logs_volume_histogram }
 
     steps:
       - name: Checkout
@@ -135,8 +139,8 @@ jobs:
           suite-group: ${{ matrix.suite.group }}
           suite-name: ${{ matrix.suite.name }}
           scenario: ${{ matrix.suite.scenario || '' }}
-          grafana-version: "13.1.0"
-          clickhouse-version: "26.6"
+          grafana-version: '13.1.0'
+          clickhouse-version: '26.8'
           grafana-label: fixed
 
   # Informational leg: tracks the latest Grafana release. A failure marks the
@@ -153,31 +157,31 @@ jobs:
     timeout-minutes: 60
 
     env:
-      SKIP_BUILDERS: "1"
+      SKIP_BUILDERS: '1'
 
     strategy:
       fail-fast: false
       matrix:
         suite:
-          - { group: window-functions,              name: window_functions }
-          - { group: sql-editor,                    name: sql_editor }
+          - { group: window-functions, name: window_functions }
+          - { group: sql-editor, name: sql_editor }
           - { group: data-source-setup-connections, name: data_source_setup_connections }
-          - { group: data-source-setup-defaults,    name: data_source_setup_defaults }
-          - { group: e2e,                           name: e2e }
-          - { group: query-options,                 name: query_options }
-          - { group: functions,                     name: functions }
-          - { group: macros,                        name: macros }
-          - { group: adhoc-macro,                   name: adhoc_macro }
-          - { group: unified-alerts,                name: unified_alerts }
-          - { group: template-variables-editor,     name: template_variables_editor }
-          - { group: conditional-test,              name: conditional_test }
-          - { group: search-filter,                 name: search_filter }
-          - { group: flamegraph-and-tracing,        name: flamegraph_and_tracing }
-          - { group: limited-access,                name: limited_access }
-          - { group: worldmap-and-table-format,     name: worldmap_and_table_format }
-          - { group: log-context,                   name: log_context }
-          - { group: advanced-logs-fields,          name: advanced_logs_fields }
-          - { group: logs-volume-histogram,         name: logs_volume_histogram }
+          - { group: data-source-setup-defaults, name: data_source_setup_defaults }
+          - { group: e2e, name: e2e }
+          - { group: query-options, name: query_options }
+          - { group: functions, name: functions }
+          - { group: macros, name: macros }
+          - { group: adhoc-macro, name: adhoc_macro }
+          - { group: unified-alerts, name: unified_alerts }
+          - { group: template-variables-editor, name: template_variables_editor }
+          - { group: conditional-test, name: conditional_test }
+          - { group: search-filter, name: search_filter }
+          - { group: flamegraph-and-tracing, name: flamegraph_and_tracing }
+          - { group: limited-access, name: limited_access }
+          - { group: worldmap-and-table-format, name: worldmap_and_table_format }
+          - { group: log-context, name: log_context }
+          - { group: advanced-logs-fields, name: advanced_logs_fields }
+          - { group: logs-volume-histogram, name: logs_volume_histogram }
 
     steps:
       - name: Checkout
@@ -188,7 +192,8 @@ jobs:
         with:
           suite-group: ${{ matrix.suite.group }}
           suite-name: ${{ matrix.suite.name }}
-          grafana-version: "latest"
+          grafana-version: 'latest'
+          clickhouse-version: 'latest'
           grafana-label: latest
 
   coverage:

@@ -7,17 +7,18 @@ import { DatasourceMode } from '../../../../types/types';
 
 export const SQLCodeEditor = ({ query, onSqlChange, onRunQuery, datasource, autocompleteData }: any) => {
   const [initialized, setInitialized] = useState(false);
-  const [updatedSQLQuery, setUpdatedSQLQuery] = useState(query.query);
   const databasesData = useSystemDatabases(datasource);
+  // The panel query is the only source of truth for the editor text: a local copy
+  const sqlText = query.query ?? '';
 
   useEffect(() => {
-    // Auto-run query immediately only when NOT in variable mode
+    // Push the stored text once so the panel state and the editor agree.
     if (query.datasourceMode !== DatasourceMode.Variable) {
-      onSqlChange(updatedSQLQuery);
+      onSqlChange(sqlText);
     }
 
     // eslint-disable-next-line
-  }, [updatedSQLQuery]);
+  }, []);
 
   useEffect(() => {
     if (!autocompleteData || !databasesData || !initialized) {
@@ -53,12 +54,12 @@ export const SQLCodeEditor = ({ query, onSqlChange, onRunQuery, datasource, auto
   return (
     <div style={{ position: 'relative', width: '100%', marginTop: '10px' }}>
       <CodeEditor
-        height={Math.max(updatedSQLQuery.split('\n').length * 18, 150)}
-        value={updatedSQLQuery}
+        height={Math.max(sqlText.split('\n').length * 18, 150)}
+        value={sqlText}
         language={LANGUAGE_ID}
         monacoOptions={MONACO_EDITOR_OPTIONS}
         onBeforeEditorMount={() => setInitialized(true)}
-        onChange={setUpdatedSQLQuery}
+        onChange={onSqlChange}
         onBlur={handleBlur}
       />
     </div>

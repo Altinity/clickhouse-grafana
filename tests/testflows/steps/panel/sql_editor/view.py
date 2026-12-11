@@ -146,6 +146,8 @@ def get_context_window(self, query_name):
     """Get context window."""
 
     import time
+
+    from selenium.common.exceptions import StaleElementReferenceException
     from selenium.webdriver.common.by import By as SelectBy
 
     # The datasource default is applied asynchronously and the editor
@@ -153,19 +155,24 @@ def get_context_window(self, query_name):
     # Grafana 13.1 keeps the selected value in the combobox input itself,
     # Grafana 13.2 renders it in the select's singleValue container again.
     for _ in range(40):
-        containers = self.context.driver.find_elements(
-            SelectBy.XPATH, '//*[@data-testid="context-window-size-select"]//div[contains(@class, "singleValue")]'
-        )
-        for candidate in containers:
-            value = candidate.text.strip()
-            if value:
-                return value
-        inputs = self.context.driver.find_elements(
-            SelectBy.XPATH, '//input[@data-testid="context-window-size-select-input"]'
-        )
-        for candidate in inputs:
-            value = (candidate.get_attribute('value') or '').strip()
-            if value:
-                return value
+        try:
+            containers = self.context.driver.find_elements(
+                SelectBy.XPATH, '//*[@data-testid="context-window-size-select"]//div[contains(@class, "singleValue")]'
+            )
+            for candidate in containers:
+                value = candidate.text.strip()
+                if value:
+                    return value
+            inputs = self.context.driver.find_elements(
+                SelectBy.XPATH, '//input[@data-testid="context-window-size-select-input"]'
+            )
+            for candidate in inputs:
+                value = (candidate.get_attribute('value') or '').strip()
+                if value:
+                    return value
+        except StaleElementReferenceException:
+            # The editor re-rendered between locating and reading; poll again
+            # with fresh references instead of failing the step.
+            pass
         time.sleep(0.5)
     return ''

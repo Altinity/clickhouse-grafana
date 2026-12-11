@@ -286,27 +286,33 @@ def wait_datasource_in_datasource_dropdown(self, datasource_name):
 
 
 @TestStep(When)
-def select_mixed_datasource_or_skip(self) -> bool:
-    """Select the panel level Mixed data source, if this Grafana has one.
+def select_mixed_datasource_or_fallback(self, datasource_name) -> str:
+    """Pick the panel level Mixed data source, or a plain one if Grafana dropped it.
 
-    Grafana 13.4 dropped the panel level Mixed option: the new query editor
-    gives every query its own data source. Probing first and letting the caller
-    pick it after cannot work - the picker keeps the filter text from the probe,
-    so the second typing finds nothing - hence a single round of typing here.
+    Grafana 13.4 has no panel level Mixed, and the picker keeps its filter between
+    openings, so both names are tried within one opening.
     """
     click_select_datasource_button()
-    search = current().context.driver.switch_to.active_element
-    search.clear()
-    search.send_keys('-- Mixed --')
-    try:
-        wait_datasource_in_datasource_dropdown(datasource_name='-- Mixed --')
-    except TimeoutException:
-        click_select_datasource_button()  # the picker is a toggle, clicking it closes the menu
-        return False
+    driver = self.context.driver
+    # Grafana 13.4 puts the search directly on the picker test-id, older ones
+    # only reveal it through the focus
+    found = driver.find_elements(SelectBy.CSS_SELECTOR, "input[data-testid='data-testid Select a data source']")
+    search = found[0] if found else driver.switch_to.active_element
+    typed = ''
+    for name in ('-- Mixed --', datasource_name):
+        if typed:
+            search.send_keys(Keys.BACKSPACE * len(typed))
+        search.send_keys(name)
+        typed = name
+        try:
+            wait_datasource_in_datasource_dropdown(datasource_name=name)
+        except TimeoutException:
+            continue
+        with delay():
+            click_datasource_in_select_datasource_dropdown(datasource_name=name)
+        return name
 
-    with delay():
-        click_datasource_in_select_datasource_dropdown(datasource_name='-- Mixed --')
-    return True
+    raise AssertionError(f'neither Mixed nor {datasource_name} in the datasource picker')
 
 
 @TestStep(When)

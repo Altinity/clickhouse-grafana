@@ -56,6 +56,9 @@ def check_queries(self):
 def mixed_data_sources(self):
     """Check that grafana plugin supports mixed data sources."""
 
+    # The new panel edit drawer offers no save confirmation without unsaved changes,
+    # so on those Grafanas the scenario has to save and close the drawer itself.
+    old_grafana = self.context.grafana_version in ('13.1.0', '13.2.3', '13.2.4', '13.3.0')
 
     with When("I create the first new altinity datasource"):
         actions.create_new_altinity_datasource(datasource_name='mixed_1', url="http://clickhouse:8123")
@@ -64,7 +67,7 @@ def mixed_data_sources(self):
         actions.create_new_altinity_datasource(datasource_name='mixed_2', url="http://clickhouse:8123")
 
     with Given("I create new dashboard"):
-        actions.create_dashboard(dashboard_name="mixed")
+        actions.create_dashboard(dashboard_name="mixed", finally_save_dashboard=old_grafana)
 
     with When("I add visualization for panel"):
         dashboard.add_visualization()
@@ -72,11 +75,9 @@ def mixed_data_sources(self):
 
     with When("I select datasource"):
         with delay():
-            # Grafana 13.4 has no panel level -- Mixed -- entry, but two queries
-            # on two different data sources still work off a plain one, which is
-            # what this scenario checks
-            if not panel.select_mixed_datasource_or_skip():
-                panel.select_datasource_in_panel_view(datasource_name='mixed_1')
+            # Grafana 13.4 has no panel level -- Mixed -- entry, so fall back to a
+            # plain one: two queries on two different data sources is what this scenario checks.
+            panel.select_mixed_datasource_or_fallback(datasource_name='mixed_1')
 
     with When("I add query"):
         with delay():
@@ -134,6 +135,11 @@ def mixed_data_sources(self):
         check_queries()
 
 
+
+    if not old_grafana:
+        with Then("I discard changes for the panel"):
+            with delay():
+                panel.click_discard_button()
 @TestScenario
 @Requirements(RQ_SRS_Plugin_DataSourceSetupView_DefaultValuesToggle("1.0"),)
 def default_values_not_affect_url_textfield(self):

@@ -17,12 +17,9 @@ import steps.ui as ui
 from requirements.requirements import *
 
 # 127.0.0.1: the published port is IPv4-only, macOS resolves localhost to ::1 first.
-# OrbStack, for one) the published port is IPv4-only and the connection is reset
-# before ClickHouse can answer.
 CLICKHOUSE_HTTP = os.environ.get("CLICKHOUSE_HTTP", "http://127.0.0.1:8123/")
 
 # CLICKHOUSE_HTTP is operator-controlled, and urllib.request.urlopen would happily open
-# file:// and ftp:// as well. Reject anything that is not plain HTTP before it is used.
 if not CLICKHOUSE_HTTP.startswith(("http://", "https://")):
     raise ValueError(f"CLICKHOUSE_HTTP must be an http(s) URL, got {CLICKHOUSE_HTTP!r}")
 
@@ -79,11 +76,6 @@ def _clickhouse_query(self, sql: str) -> str:
 
 
 # testflows ships no py.typed or stubs, and TestStep.__call__ is an unannotated
-# dual-purpose method: it returns self when wrapping a function and whatever the
-# wrapped test returns when running one. pyright therefore types any @TestStep name
-# as the union of every branch __call__ can reach. Building the step explicitly and
-# casting it back to a plain callable keeps the registration identical while giving
-# call sites the real return type.
 clickhouse_query = cast("Callable[..., str]", TestStep(_clickhouse_query))
 
 

@@ -56,7 +56,6 @@ def check_queries(self):
 def mixed_data_sources(self):
     """Check that grafana plugin supports mixed data sources."""
 
-    scenario = current()
 
     with When("I create the first new altinity datasource"):
         actions.create_new_altinity_datasource(datasource_name='mixed_1', url="http://clickhouse:8123")
@@ -73,20 +72,11 @@ def mixed_data_sources(self):
 
     with When("I select datasource"):
         with delay():
-            # Grafana 13.4 removed the -- Mixed -- pseudo data source from the
-            # panel level picker, and without a panel level data source the query
-            # editor refuses to add a second query at all, so there is nothing
-            # left for this scenario to drive on those versions.
+            # Grafana 13.4 has no panel level -- Mixed -- entry, but two queries
+            # on two different data sources still work off a plain one, which is
+            # what this scenario checks
             if not panel.select_mixed_datasource_or_skip():
-                # leave the panel editor, the panel was only ever added to
-                # get to this picker, and the cleanup expects a dashboard view
-                panel.click_discard_button()
-                # skip() would only skip this step, and the rest of the
-                # scenario would then fail on a query that was never added
-                scenario.terminate(
-                    reason="Grafana removed panel level mixed data sources",
-                )
-                return
+                panel.select_datasource_in_panel_view(datasource_name='mixed_1')
 
     with When("I add query"):
         with delay():

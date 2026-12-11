@@ -9,9 +9,6 @@ export const SQLCodeEditor = ({ query, onSqlChange, onRunQuery, datasource, auto
   const [initialized, setInitialized] = useState(false);
   const databasesData = useSystemDatabases(datasource);
   // The panel query is the only source of truth for the editor text: a local copy
-  // always lags one render behind the Monaco model, and the Grafana >= 13.4 editor
-  // re-seats the model from the value prop whenever the two disagree, so text was
-  // undone as fast as it was typed - until React dropped the page with error #185.
   const sqlText = query.query ?? '';
 
   useEffect(() => {

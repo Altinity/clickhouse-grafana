@@ -36,7 +36,6 @@ class Locators:
             return driver.find_element(SelectBy.XPATH, f"{anchors[0]}{tail_modern}")
         except NoSuchElementException:
             # Let the second anchor raise on its own: when a Grafana update moves
-            # the row again, its error names the locator that actually missed.
             return driver.find_element(SelectBy.XPATH, f"{anchors[1]}{tail_modern}")
 
     def input_in_sql_editor(self, query_name, grafana_version=None):

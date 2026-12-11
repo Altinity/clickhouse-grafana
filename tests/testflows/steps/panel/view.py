@@ -316,7 +316,6 @@ def select_datasource_in_panel_view(self, datasource_name):
         click_select_datasource_button()
     with By(f"typing {datasource_name} into the datasource picker search"):
         # the picker keeps its filter text, so replace it rather than append to it
-        # so typing has to replace it rather than append to it
         search = self.context.driver.switch_to.active_element
         search.clear()
         search.send_keys(datasource_name)

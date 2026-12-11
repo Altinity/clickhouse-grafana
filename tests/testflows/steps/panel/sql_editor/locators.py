@@ -1,6 +1,7 @@
 from testflows.core import *
 from selenium.webdriver.remote.webdriver import WebDriver
 from selenium.webdriver.common.by import By as SelectBy
+from selenium.common.exceptions import NoSuchElementException
 
 
 def _is_legacy(grafana_version):
@@ -11,13 +12,31 @@ def _is_legacy(grafana_version):
 class Locators:
     # Locators for panel page
 
+    # Grafana >= 13.2 renders each query as a stacked editor item whose row
+    # carries the query letter in data-stacked-editor-item-id. The
+    # react-beautiful-dnd wrapper that used to carry data-rfd-draggable-id now
+    # sits in a different subtree and no longer contains the row, so the old
+    # anchor matches nothing there. Keep it as the first choice: on every
+    # version where it still works the lookup is byte-for-byte unchanged.
+    def _row_anchors(self, query_name):
+        return (
+            f'//*[contains(@data-rfd-draggable-id, "{query_name}")]',
+            f'//section[@data-testid="data-testid Query editor row"]'
+            f'[@data-stacked-editor-item-id="{query_name}"]',
+        )
+
     def _in_query_row(self, query_name, grafana_version, tail_legacy, tail_modern):
         """Find an element inside the query row; legacy uses text/react-select
         anchors, modern uses the plugin's own data-testid attributes."""
         driver: WebDriver = current().context.driver
         if _is_legacy(grafana_version):
             return driver.find_element(SelectBy.XPATH, f'//*[contains(@data-rbd-draggable-id, "{query_name}")]{tail_legacy}')
-        return driver.find_element(SelectBy.XPATH, f'//*[contains(@data-rfd-draggable-id, "{query_name}")]{tail_modern}')
+        anchors = self._row_anchors(query_name)
+        try:
+            return driver.find_element(SelectBy.XPATH, f"{anchors[0]}{tail_modern}")
+        except NoSuchElementException:
+            # Let the second anchor raise on its own: when a Grafana update moves
+            return driver.find_element(SelectBy.XPATH, f"{anchors[1]}{tail_modern}")
 
     def input_in_sql_editor(self, query_name, grafana_version=None):
         return self._in_query_row(

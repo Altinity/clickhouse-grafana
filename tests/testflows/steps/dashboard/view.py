@@ -5,7 +5,8 @@ from selenium.webdriver import ActionChains
 from steps.dashboard.locators import locators
 from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.common.by import By as SelectBy
-from selenium.common.exceptions import NoSuchElementException, TimeoutException
+from selenium.common.exceptions import NoSuchElementException, StaleElementReferenceException, TimeoutException
+from selenium.webdriver.support.ui import WebDriverWait
 
 import steps.ui as ui
 
@@ -169,28 +170,7 @@ def create_variable_for_dashboard(self, datasource_name, query, save=True):
         with delay():
             click_edit_button()
 
-    if locators.sidebar_add_variable_buttons:
-        # Grafana >= 13.2: variables are edited in the dashboard sidebar,
-        # the classic settings view only points there
-        with And("I click add variable button in the edit toolbar"):
-            with delay():
-                locators.sidebar_add_variable_buttons[0].click()
-
-        with And("I choose `Query` variable type"):
-            with delay():
-                ui.wait_for_element_to_be_clickable(
-                    select_type=SelectBy.XPATH, element="//button[normalize-space(text())='Query']"
-                )
-                locators.sidebar_query_variable_type_button.click()
-
-        with And("I open variable editor"):
-            with delay():
-                ui.wait_for_element_to_be_clickable(
-                    select_type=SelectBy.CSS_SELECTOR,
-                    element="[data-testid='data-testid Query Variable editor open button']",
-                )
-                locators.sidebar_open_variable_editor_button.click()
-    else:
+    if locators.classic_add_variable_buttons:
         with And("I click dashboard settings button"):
             with delay():
                 click_dashboard_settings_button()
@@ -202,6 +182,42 @@ def create_variable_for_dashboard(self, datasource_name, query, save=True):
         with And("I click add variable button"):
             with delay():
                 click_add_variable_button()
+    else:
+        # Grafana >= 13.2 dropped the classic settings view: variables are
+        # created from the dashboard sidebar. The "add variable" button only
+        # exists once the sidebar Options tab is open, so it cannot be used to
+        # detect the version -- the absence of the classic CTA is the signal.
+        with And("I open the dashboard sidebar options tab"):
+            with delay():
+                ui.wait_for_element_to_be_clickable(
+                    select_type=SelectBy.CSS_SELECTOR,
+                    element="[data-testid='data-testid Dashboard Sidebar options button']",
+                )
+                locators.dashboard_sidebar_options_button[0].click()
+
+        with And("I click add variable button in the sidebar"):
+            with delay():
+                ui.wait_for_element_to_be_clickable(
+                    select_type=SelectBy.CSS_SELECTOR,
+                    element="[data-testid='data-testid add variable button']",
+                )
+                locators.sidebar_add_variable_buttons[0].click()
+
+        with And("I choose `Query` variable type"):
+            with delay():
+                ui.wait_for_element_to_be_clickable(
+                    select_type=SelectBy.CSS_SELECTOR,
+                    element="[data-testid='data-testid variable type query']",
+                )
+                locators.sidebar_query_variable_type_buttons[0].click()
+
+        with And("I open variable editor"):
+            with delay():
+                ui.wait_for_element_to_be_clickable(
+                    select_type=SelectBy.CSS_SELECTOR,
+                    element="[data-testid='data-testid Query Variable editor open button']",
+                )
+                locators.sidebar_open_variable_editor_button.click()
 
     with And("I select datasource"):
         with delay():
@@ -770,6 +786,38 @@ def double_click_on_panel(self):
     ).perform()
 
 
+def _panel_alert_state():
+    """Alert state of the panel bell indicator, or None when there is none.
+
+    Up to Grafana 13.1 the panel header shows a heart for OK and a broken heart
+    for alerting. From 13.4 (@grafana/scenes 9) it shows the same bell for
+    every state and exposes the state name only in the indicator's tooltip, so
+    hover it and read the tooltip it describes itself with.
+    """
+    driver = current().context.driver
+    item_xpath = "//*[contains(@class,'panel-header-item')][.//*[@data-testid='icon-bell']]"
+
+    if not driver.find_elements(SelectBy.XPATH, item_xpath):
+        return None
+
+    def hover_and_read(d):
+        item = d.find_element(SelectBy.XPATH, item_xpath)
+        ActionChains(d).move_to_element(item).perform()
+        tooltip_id = item.get_attribute("aria-describedby")
+        if not tooltip_id:
+            return False
+        tooltips = d.find_elements(SelectBy.ID, tooltip_id)
+        text = tooltips[0].text.strip() if tooltips else ""
+        return text or False
+
+    try:
+        return WebDriverWait(
+            driver, 5, ignored_exceptions=(StaleElementReferenceException,)
+        ).until(hover_and_read)
+    except TimeoutException:
+        return None
+
+
 @TestStep(When)
 def check_green_alert_for_panel(self):
     """Check that panel title contains green alert."""
@@ -781,7 +829,7 @@ def check_green_alert_for_panel(self):
             return True
 
         except:
-            return False
+            return _panel_alert_state() == "ok"
 
 
 @TestStep(When)
@@ -795,4 +843,4 @@ def check_red_alert_for_panel(self):
             return True
 
         except:
-            return False
+            return _panel_alert_state() == "alerting"

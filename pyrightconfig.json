@@ -1,0 +1,9 @@
+{
+  "include": ["tests"],
+  "venvPath": ".",
+  "venv": ".venv",
+  "pythonVersion": "3.14",
+  "reportCallIssue": "none",
+  "reportWildcardImportFromLibrary": "none",
+  "exclude": ["**/node_modules", "**/.venv", "**/.go-cache"]
+}

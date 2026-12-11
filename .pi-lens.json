@@ -1,0 +1,16 @@
+{
+  "lsp": {
+    "serverOverrides": {
+      "python": {
+        "initializationOptions": {
+          "python": {
+            "analysis": {
+              "reportCallIssue": "none",
+              "reportWildcardImportFromLibrary": "none"
+            }
+          }
+        }
+      }
+    }
+  }
+}

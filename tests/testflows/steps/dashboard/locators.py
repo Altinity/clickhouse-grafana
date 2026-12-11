@@ -145,7 +145,12 @@ class Locators:
     @property
     def reformatted_query(self):
         driver: WebDriver = current().context.driver
-        return driver.find_element(SelectBy.XPATH, '//pre')
+        # Grafana >= 13.2 puts other <pre> blocks (e.g. the raw query) earlier in
+        # the DOM, so anchor on the "Reformatted Query" heading instead of //pre
+        return driver.find_element(
+            SelectBy.XPATH,
+            "//h4[normalize-space(text())='Reformatted Query']/following::pre[1]",
+        )
     
     @property
     def sql_editor_input(self):
@@ -201,10 +206,36 @@ class Locators:
         )
 
     @property
+    def classic_add_variable_buttons(self):
+        driver: WebDriver = current().context.driver
+        # classic dashboard settings view (General/Variables/...), gone in Grafana >= 13.2
+        return driver.find_elements(
+            SelectBy.CSS_SELECTOR, "[data-testid='data-testid Call to action button Add variable']"
+        )
+
+    @property
+    def dashboard_sidebar_options_button(self):
+        driver: WebDriver = current().context.driver
+        # Grafana >= 13.2: the dashboard sidebar has an Options tab that holds variables
+        return driver.find_elements(
+            SelectBy.CSS_SELECTOR, "[data-testid='data-testid Dashboard Sidebar options button']"
+        )
+
+    @property
     def sidebar_add_variable_buttons(self):
         driver: WebDriver = current().context.driver
-        # Grafana >= 13.2 edit toolbar: variables live in the dashboard sidebar
-        return driver.find_elements(SelectBy.CSS_SELECTOR, "button[aria-label='Add variable']")
+        # Grafana >= 13.2: variables are added from the sidebar Options tab
+        return driver.find_elements(
+            SelectBy.CSS_SELECTOR,
+            "[data-testid='data-testid add variable button'], button[aria-label='Add variable']",
+        )
+
+    @property
+    def sidebar_query_variable_type_buttons(self):
+        driver: WebDriver = current().context.driver
+        return driver.find_elements(
+            SelectBy.CSS_SELECTOR, "[data-testid='data-testid variable type query']"
+        )
 
     @property
     def sidebar_query_variable_type_button(self):

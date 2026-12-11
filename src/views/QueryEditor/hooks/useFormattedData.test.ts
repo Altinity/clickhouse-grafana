@@ -83,4 +83,25 @@ describe('useFormattedData', () => {
     await waitFor(() => expect(result.current[0]).toBe('SELECT replaced'));
     expect(ds.replace).toHaveBeenCalledWith(options, query);
   });
+  it('interpolates in the variable editor, which has no dashboard time range', async () => {
+    const ds = makeDatasource({ options: { jsonData: {} } });
+    const { result } = renderHook(() => useFormattedData(query, ds, undefined, true));
+    await waitFor(() => expect(result.current[0]).toBe('SELECT replaced'));
+    expect(result.current[1]).toBeNull();
+    const [request, passedQuery] = ds.replace.mock.calls[0];
+    expect(passedQuery).toBe(query);
+    expect(request.range.from).toBeInstanceOf(Date);
+    expect(request.range.to).toBeInstanceOf(Date);
+    expect(request).not.toBe(ds.options);
+    expect(ds.options.range).toBeUndefined();
+  });
+
+  it('keeps the datasource options untouched when a range is supplied by the caller', async () => {
+    const ds = makeDatasource({ options: { jsonData: {} } });
+    const options = { range: { from: 1, to: 2 } };
+    const { result } = renderHook(() => useFormattedData(query, ds, options));
+    await waitFor(() => expect(result.current[0]).toBe('SELECT replaced'));
+    expect(ds.replace).toHaveBeenCalledWith(options, query);
+  });
+
 });

@@ -7,6 +7,10 @@ from steps.panel.locators import locators
 from selenium.webdriver import ActionChains
 from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.common.by import By as SelectBy
+from selenium.common.exceptions import StaleElementReferenceException, TimeoutException
+from selenium.webdriver.support import expected_conditions as EC
+from selenium.webdriver.support.ui import WebDriverWait
+import time
 
 import steps.ui as ui
 
@@ -282,14 +286,45 @@ def wait_datasource_in_datasource_dropdown(self, datasource_name):
 
 
 @TestStep(When)
+def select_mixed_datasource_or_fallback(self, datasource_name) -> str:
+    """Pick the panel level Mixed data source, or a plain one if Grafana dropped it.
+
+    Grafana 13.4 has no panel level Mixed, and the picker keeps its filter between
+    openings, so both names are tried within one opening.
+    """
+    click_select_datasource_button()
+    driver = self.context.driver
+    # Grafana 13.4 puts the search directly on the picker test-id, older ones
+    # only reveal it through the focus
+    found = driver.find_elements(SelectBy.CSS_SELECTOR, "input[data-testid='data-testid Select a data source']")
+    search = found[0] if found else driver.switch_to.active_element
+    typed = ''
+    for name in ('-- Mixed --', datasource_name):
+        if typed:
+            search.send_keys(Keys.BACKSPACE * len(typed))
+        search.send_keys(name)
+        typed = name
+        try:
+            wait_datasource_in_datasource_dropdown(datasource_name=name)
+        except TimeoutException:
+            continue
+        with delay():
+            click_datasource_in_select_datasource_dropdown(datasource_name=name)
+        return name
+
+    raise AssertionError(f'neither Mixed nor {datasource_name} in the datasource picker')
+
+
+@TestStep(When)
 def select_datasource_in_panel_view(self, datasource_name):
     """Select datasource in datasource dropdown."""
     with By("clicking datasource dropdown"):
         click_select_datasource_button()
     with By(f"typing {datasource_name} into the datasource picker search"):
-        # newer Grafana renders only the first page of datasource cards,
-        # so filter the picker list before waiting for the card
-        self.context.driver.switch_to.active_element.send_keys(datasource_name)
+        # the picker keeps its filter text, so replace it rather than append to it
+        search = self.context.driver.switch_to.active_element
+        search.clear()
+        search.send_keys(datasource_name)
     with By(f"waiting datasource={datasource_name} in datasource dropdown"):
         wait_datasource_in_datasource_dropdown(datasource_name=datasource_name)
     with delay():
@@ -479,9 +514,9 @@ def enter_time(self, time_from, time_to):
 def enter_data_source_for_query(self, query_name, datasource_name):
     """Enter data source for query."""
 
-    locators.data_source_picker(query_name=query_name, grafana_version=self.context.grafana_version).send_keys(datasource_name)
-    locators.data_source_picker(query_name=query_name, grafana_version=self.context.grafana_version).send_keys(Keys.ENTER)
-
+    picker = locators.data_source_picker(query_name=query_name, grafana_version=self.context.grafana_version)
+    picker.send_keys(datasource_name)
+    picker.send_keys(Keys.ENTER)
 
 @TestStep(When)
 def click_apply_button(self):
@@ -643,12 +678,25 @@ def get_dropdown_variable_values_set(self, variable_name):
     """Get dropdown values set."""
 
     with When("I open variable dropdown and read its options"):
+        option_xpath = "//*[@data-testid='data-testid Select option']"
         with delay():
             click_variable_dropdown(variable_name=variable_name)
-        options = self.context.driver.find_elements(
-            SelectBy.XPATH, "//*[@data-testid='data-testid Select option']"
-        )
-        values_from_options = {option.text.strip() for option in options if option.text.strip()}
+        # wait for the options to render; the fixed delay races the dropdown render
+        try:
+            WebDriverWait(self.context.driver, 10).until(
+                EC.visibility_of_any_elements_located((SelectBy.XPATH, option_xpath))
+            )
+        except TimeoutException:
+            pass  # no options (older Grafana) -> fall through to the keyboard walk below
+        # the options list can re-render while we read it, so re-query on staleness
+        values_from_options = set()
+        for _ in range(3):
+            try:
+                options = self.context.driver.find_elements(SelectBy.XPATH, option_xpath)
+                values_from_options = {option.text.strip() for option in options if option.text.strip()}
+                break
+            except StaleElementReferenceException:
+                time.sleep(0.2)
         locators.variable_dropdown(variable_name=variable_name).send_keys(Keys.ESCAPE)
 
     if values_from_options:

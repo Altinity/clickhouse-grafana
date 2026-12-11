@@ -10,6 +10,12 @@ from selenium.webdriver.chrome.options import Options
 from selenium.webdriver.remote.client_config import ClientConfig
 from selenium.webdriver.support.wait import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
+from selenium.common.exceptions import NoSuchElementException, StaleElementReferenceException
+
+# WebDriverWait ignores NoSuchElementException only, so a React re-render that
+# detaches the element between find_element and the visibility/enabled check
+# aborts the whole wait instead of polling again.
+IGNORED_WAIT_EXCEPTIONS = (NoSuchElementException, StaleElementReferenceException)
 
 # Caps every webdriver HTTP command so a hung browser fails in minutes, not the full 60m CI job timeout
 WEBDRIVER_COMMAND_TIMEOUT = 180
@@ -216,7 +222,7 @@ def wait_for_element_to_be_visible(self, select_type=None, element=None, timeout
     """
     driver = self.context.driver
 
-    wait = WebDriverWait(driver, timeout)
+    wait = WebDriverWait(driver, timeout, ignored_exceptions=IGNORED_WAIT_EXCEPTIONS)
     wait.until(EC.visibility_of_element_located((select_type, element)))
 
 
@@ -242,7 +248,9 @@ def wait_for_element_to_be_clickable(
     except:
         pass
 
-    wait = WebDriverWait(driver, timeout, poll_frequency)
+    wait = WebDriverWait(
+        driver, timeout, poll_frequency, ignored_exceptions=IGNORED_WAIT_EXCEPTIONS
+    )
     wait.until(EC.element_to_be_clickable((select_type, element)))
 
 
@@ -257,7 +265,9 @@ def wait_for_element_to_be_invisible(self, select_type=None, element=None, timeo
     # implicit wait would stall every poll for an absent element, so drop it for the check
     driver.implicitly_wait(0)
     try:
-        wait = WebDriverWait(driver, timeout)
+        wait = WebDriverWait(
+            driver, timeout, ignored_exceptions=IGNORED_WAIT_EXCEPTIONS
+        )
         wait.until(EC.invisibility_of_element_located((select_type, element)))
     finally:
         driver.implicitly_wait(getattr(driver, "implicit_wait", 1))
@@ -272,7 +282,7 @@ def wait_for_element_to_be_present(self, select_type=None, element=None):
     """
     driver = self.context.driver
 
-    wait = WebDriverWait(driver, 5)
+    wait = WebDriverWait(driver, 5, ignored_exceptions=IGNORED_WAIT_EXCEPTIONS)
     wait.until(EC.presence_of_element_located((select_type, element)))
 
 

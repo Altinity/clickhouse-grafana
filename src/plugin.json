@@ -55,7 +55,7 @@
   "routes": [
     {
       "path": "xHeaderKey",
-      "url": "{{ .JsonData.dataSourceUrl }}",
+      "url": "{{ .URL }}",
       "headers": [
         {
           "name": "X-ClickHouse-User",
@@ -69,7 +69,7 @@
     },
     {
       "path": "xClickHouseSSLCertificateAuth",
-      "url": "{{ .JsonData.dataSourceUrl }}",
+      "url": "{{ .URL }}",
       "headers": [
         {
           "name": "X-ClickHouse-User",

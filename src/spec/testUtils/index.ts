@@ -42,7 +42,7 @@ export const makeOptions = (jsonData: any = {}, overrides: any = {}) => ({
   version: 2,
   secureJsonFields: {},
   secureJsonData: {},
-  jsonData: { dataSourceUrl: '', ...jsonData },
+  jsonData: { ...jsonData },
   ...overrides,
 });
 

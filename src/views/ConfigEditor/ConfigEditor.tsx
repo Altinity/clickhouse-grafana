@@ -37,10 +37,6 @@ export function ConfigEditor(props: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [adHocValuesQuery]);
 
-  // @todo remove when merged https://github.com/grafana/grafana/pull/80858
-  if (newOptions.url !== '') {
-    jsonData.dataSourceUrl = newOptions.url;
-  }
   const onSwitchToggle = (
     key: keyof Pick<
       CHDataSourceOptions,
@@ -51,15 +47,6 @@ export function ConfigEditor(props: Props) {
     onOptionsChange({
       ...newOptions,
       jsonData: { ...jsonData, [key]: value },
-    });
-  };
-
-  // @todo remove it when https://github.com/grafana/grafana/pull/80858 merged
-  const onDataHttpSettingsChange = (event: any) => {
-    const newOptions = _.cloneDeep(event);
-    newOptions.jsonData.dataSourceUrl = newOptions.url;
-    onOptionsChange({
-      ...newOptions,
     });
   };
 
@@ -108,7 +95,7 @@ export function ConfigEditor(props: Props) {
         dataSourceConfig={options}
         showAccessOptions={true}
         showForwardOAuthIdentityOption={true}
-        onChange={onDataHttpSettingsChange}
+        onChange={onOptionsChange}
       />
       <div className="gf-form-group">
         <InlineField

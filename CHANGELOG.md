@@ -1,3 +1,9 @@
+# Unreleased
+
+## Fixes:
+
+- remove the `jsonData.dataSourceUrl` workaround: the `xHeaderKey` and `xClickHouseSSLCertificateAuth` plugin routes now use `{{ .URL }}` (supported since Grafana 10.4.0, https://github.com/grafana/grafana/pull/80858), so provisioned datasources no longer need to duplicate `url` into `jsonData.dataSourceUrl`; an existing `dataSourceUrl` value is ignored, fix https://github.com/Altinity/clickhouse-grafana/issues/971
+
 # 3.6.0 (2026-11-17)
 
 ## Enhancements:

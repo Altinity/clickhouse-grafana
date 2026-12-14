@@ -1327,9 +1327,6 @@ datasources:
      useYandexCloudAuthorization: false
      # <string> X-ClickHouse-Key header value for authorization
      xHeaderUser: ""
-     # <string> the same value as url when `useYandexCloudAuthorization: true` 
-     # @todo remove this workaround when merge https://github.com/grafana/grafana/pull/80858
-     dataSourceUrl: "http://localhost:8123"
    secureJsonData:
      # <string> X-ClickHouse-User header value for authorization
      xHeaderKey: ""

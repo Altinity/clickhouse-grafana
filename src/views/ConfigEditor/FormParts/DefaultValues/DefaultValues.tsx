@@ -22,6 +22,7 @@ export const DefaultValues = ({ jsonData, newOptions, onSwitchToggle, onFieldCha
   const [defaultTimeStamp64_3Options, setDefaultTimeStamp64_3Options] = useState<any[]>([]);
   const [defaultTimeStamp64_6Options, setDefaultTimeStamp64_6Options] = useState<any[]>([]);
   const [defaultTimeStamp64_9Options, setDefaultTimeStamp64_9Options] = useState<any[]>([]);
+  const dataSourceUrl: string = newOptions.url || '';
 
   useEffect(() => {
     const doRequest = async () => {
@@ -29,7 +30,7 @@ export const DefaultValues = ({ jsonData, newOptions, onSwitchToggle, onFieldCha
         // eslint-disable-next-line react-hooks/immutability
         newOptions.version === 1 ||
         !jsonData.useDefaultConfiguration ||
-        (!jsonData.dataSourceUrl.startsWith('http://') && !jsonData.dataSourceUrl.startsWith('https://'))
+        (!dataSourceUrl.startsWith('http://') && !dataSourceUrl.startsWith('https://'))
       ) {
         return;
       }
@@ -61,7 +62,7 @@ export const DefaultValues = ({ jsonData, newOptions, onSwitchToggle, onFieldCha
         newOptions.basicAuth = newOptions.basicAuth ? basicAuth : newOptions.basicAuth;
 
         // Fetch options columns
-        const columns = await getOptions(TIME_RELATED_COLUMNS_QUERY, jsonData.dataSourceUrl, newOptions);
+        const columns = await getOptions(TIME_RELATED_COLUMNS_QUERY, dataSourceUrl, newOptions);
         if (!columns || !Array.isArray(columns.data)) {
           return;
         }
@@ -131,7 +132,7 @@ export const DefaultValues = ({ jsonData, newOptions, onSwitchToggle, onFieldCha
     };
 
     doRequest();
-  }, [jsonData.dataSourceUrl, jsonData.useDefaultConfiguration, newOptions]);
+  }, [dataSourceUrl, jsonData.useDefaultConfiguration, newOptions]);
 
   return (
     <div className="gf-form-group">

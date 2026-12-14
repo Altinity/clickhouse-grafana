@@ -11,14 +11,14 @@ import { getOptions, getSettings } from './DefaultValues.api';
 const mockGetSettings = getSettings as jest.Mock;
 const mockGetOptions = getOptions as jest.Mock;
 
-// dataSourceUrl '' keeps the fetch effect inert unless a test opts in
+// url '' keeps the fetch effect inert unless a test opts in
 const setup = (jsonData: any = {}, newOptions: any = {}) => {
   const onSwitchToggle = jest.fn();
   const onFieldChange = jest.fn();
   render(
     <DefaultValues
-      jsonData={{ dataSourceUrl: '', ...jsonData }}
-      newOptions={{ version: 2, uid: 'uid-1', ...newOptions }}
+      jsonData={jsonData}
+      newOptions={{ version: 2, uid: 'uid-1', url: '', ...newOptions }}
       onSwitchToggle={onSwitchToggle}
       onFieldChange={onFieldChange}
     />
@@ -94,7 +94,7 @@ describe('DefaultValues', () => {
         ['dec_col', 'Nullable(Decimal(10,2))'],
       ])
     );
-    const { onFieldChange } = setup({ useDefaultConfiguration: true, dataSourceUrl: 'http://localhost:8123' });
+    const { onFieldChange } = setup({ useDefaultConfiguration: true }, { url: 'http://localhost:8123' });
     expect(await screen.findByText('Datetime Field')).toBeInTheDocument();
     expect(mockGetOptions).toHaveBeenCalled();
 
@@ -114,14 +114,14 @@ describe('DefaultValues', () => {
   });
 
   it('skips fetch when url is not http(s)', () => {
-    setup({ useDefaultConfiguration: true, dataSourceUrl: 'localhost:8123' });
+    setup({ useDefaultConfiguration: true }, { url: 'localhost:8123' });
     expect(mockGetSettings).not.toHaveBeenCalled();
   });
 
   it('recovers when the options request fails', async () => {
     mockGetSettings.mockResolvedValue({ datasources: { a: { uid: 'uid-1' } } });
     mockGetOptions.mockRejectedValue(new Error('boom'));
-    setup({ useDefaultConfiguration: true, dataSourceUrl: 'http://localhost:8123' });
+    setup({ useDefaultConfiguration: true }, { url: 'http://localhost:8123' });
     expect(await screen.findByText('Datetime Field')).toBeInTheDocument();
     expect(mockGetOptions).toHaveBeenCalled();
   });

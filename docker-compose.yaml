@@ -1,8 +1,10 @@
 services:
   clickhouse-ontime:
-    image: ${CLICKHOUSE_IMAGE:-clickhouse/clickhouse-server}:${CLICKHOUSE_VERSION:-latest}
+    image: ${CLICKHOUSE_IMAGE:-clickhouse/clickhouse-server}:${CLICKHOUSE_VERSION:-latest-ubuntu}
     environment:
       - CLICKHOUSE_ALWAYS_RUN_INITDB_SCRIPTS=true
+      # users are managed by docker/clickhouse/users.xml; without this 26.12+ listens only on localhost
+      - CLICKHOUSE_SKIP_USER_SETUP=1
     volumes:
       - /var/lib/clickhouse/
       - /var/log/clickhouse-server/
@@ -10,9 +12,11 @@ services:
       - ./docker/clickhouse/users.xml:/etc/clickhouse-server/users.d/users.xml
 
   clickhouse:
-    image: ${CLICKHOUSE_IMAGE:-clickhouse/clickhouse-server}:${CLICKHOUSE_VERSION:-latest}
+    image: ${CLICKHOUSE_IMAGE:-clickhouse/clickhouse-server}:${CLICKHOUSE_VERSION:-latest-ubuntu}
     environment:
       - CLICKHOUSE_ALWAYS_RUN_INITDB_SCRIPTS=true
+      # users are managed by docker/clickhouse/users.xml; without this 26.12+ listens only on localhost
+      - CLICKHOUSE_SKIP_USER_SETUP=1
       # - TZ=Europe/Moscow
     ports:
       - "8123:8123"

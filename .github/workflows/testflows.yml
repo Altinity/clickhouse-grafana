@@ -193,7 +193,7 @@ jobs:
           suite-group: ${{ matrix.suite.group }}
           suite-name: ${{ matrix.suite.name }}
           grafana-version: 'latest'
-          clickhouse-version: 'latest'
+          clickhouse-version: 'latest-ubuntu'
           grafana-label: latest
 
   coverage:

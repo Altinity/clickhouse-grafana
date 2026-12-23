@@ -86,6 +86,18 @@ describe('parseJsonResponseLossless', () => {
     parseSpy.mockRestore();
   });
 
+  it('keeps the last value for repeated Map keys, same as native JSON.parse', () => {
+    const duplicated = '"attribute":{"clickhouse.exception":"first","clickhouse.exception":"last","k":"v"}';
+    const expected = { 'clickhouse.exception': 'last', k: 'v' };
+    // lossless path: 64-bit span_id in the same response
+    expect(parseJsonResponseLossless(`{"spanID":11189782786942380395,${duplicated}}`)).toEqual({
+      spanID: '11189782786942380395',
+      attribute: expected,
+    });
+    // native JSON.parse fast path
+    expect(parseJsonResponseLossless(`{${duplicated}}`)).toEqual({ attribute: expected });
+  });
+
   it('returns non-string input unchanged (defensive passthrough)', () => {
     const alreadyParsed = { data: [{ v: 1 }] };
     expect(parseJsonResponseLossless(alreadyParsed)).toBe(alreadyParsed);

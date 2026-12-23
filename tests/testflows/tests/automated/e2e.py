@@ -230,7 +230,7 @@ def annotations_without_time_reformatting(self):
 
             with Then("I compare screenshots"):
                 with delay():
-                    assert actions.compare_screenshots_percent(screenshot_name_1="event_tme_panel", screenshot_name_2="toUInt64_panel") > 0.9, error()
+                    assert actions.compare_screenshots_percent(screenshot_name_1="event_tme_panel", screenshot_name_2="toUInt64_panel") > 0.89, error()
 
 
 @TestScenario

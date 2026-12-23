@@ -29,6 +29,11 @@ const parseNumber = (value: string): number | string =>
  * Responses without 16+ digit runs (the vast majority) take the native
  * JSON.parse fast path. Non-string input is returned unchanged so call sites
  * stay safe if a response arrives already parsed.
+ *
+ * ClickHouse Map columns may contain the same key several times (e.g.
+ * 'clickhouse.exception' in system.opentelemetry_span_log.attribute of a
+ * cancelled query). lossless-json throws on such objects by default, so keep
+ * the last value, exactly like native JSON.parse does.
  */
 export const parseJsonResponseLossless = (data: any): any => {
   if (typeof data !== 'string') {
@@ -37,7 +42,7 @@ export const parseJsonResponseLossless = (data: any): any => {
   if (!DIGIT_RUN_16.test(data)) {
     return JSON.parse(data);
   }
-  return parseLossless(data, undefined, parseNumber);
+  return parseLossless(data, undefined, { parseNumber, onDuplicateKey: ({ newValue }) => newValue });
 };
 
 /**

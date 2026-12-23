@@ -3,6 +3,7 @@
 ## Fixes:
 
 - remove the `jsonData.dataSourceUrl` workaround: the `xHeaderKey` and `xClickHouseSSLCertificateAuth` plugin routes now use `{{ .URL }}` (supported since Grafana 10.4.0, https://github.com/grafana/grafana/pull/80858), so provisioned datasources no longer need to duplicate `url` into `jsonData.dataSourceUrl`; an existing `dataSourceUrl` value is ignored, fix https://github.com/Altinity/clickhouse-grafana/issues/971
+- fix `Duplicate key ... encountered` error when a response contains both 64-bit integers and a `Map` value with repeated keys (e.g. `system.opentelemetry_span_log.attribute` of a cancelled query in the Trace panel): the last value wins, same as native `JSON.parse`
 
 # 3.6.0 (2026-11-17)
 

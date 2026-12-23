@@ -1,15 +1,22 @@
+import json
 import time
+import urllib.parse
+import uuid
 
 from testflows.core import *
 from steps.delay import delay
 from testflows.asserts import error
 
 from selenium.webdriver.common.by import By as SelectBy
-from selenium.webdriver.common.keys import Keys
 
 import steps.ui as ui
 import steps.panel.view as panel
 import steps.dashboard.view as dashboard
+from steps.clickhouse import clickhouse_query
+
+# clickhouse-x-auth, the datasource the dashboard itself uses. Explore must not fall back to
+# the default one: clickhouse-direct points at localhost, unreachable from the test browser
+DATASOURCE = {"type": "vertamedia-clickhouse-datasource", "uid": "PFA2E00E697AAEA0A"}
 
 
 @TestStep(Given)
@@ -20,58 +27,51 @@ def populate_opentelemetry_span_log(self):
     every query executed through the datasource generates trace spans.
     """
 
-    driver = self.context.driver
+    run_id = uuid.uuid4().hex
+    queries = [
+        f"SELECT count() AS spans_{run_id} FROM numbers(100000)",
+        f"SELECT now(), number AS spans_{run_id} FROM numbers(10)",
+        f"SELECT sleep(0.1), number AS spans_{run_id} FROM numbers(3)",
+    ]
+    panes = {
+        "traces": {
+            "datasource": DATASOURCE["uid"],
+            "queries": [
+                {
+                    "refId": ref_id,
+                    "datasource": DATASOURCE,
+                    "query": query,
+                    "rawQuery": query,
+                    "format": "table",
+                    "extrapolate": False,
+                    "editorMode": "sql",
+                }
+                for ref_id, query in zip("ABC", queries)
+            ],
+            "range": {"from": "now-5m", "to": "now"},
+        }
+    }
 
-    with By("opening Grafana Explore"):
-        ui.open_endpoint(endpoint=f"{self.context.endpoint}explore")
+    with By("opening Grafana Explore, which runs the queries from the URL"):
+        ui.open_endpoint(
+            endpoint=f"{self.context.endpoint}explore"
+            f"?schemaVersion=1&panes={urllib.parse.quote(json.dumps(panes))}"
+        )
 
-    with And("waiting for Explore page to load"):
-        for attempt in retries(delay=5, timeout=30):
+    with And("waiting for the trace spans of every query"):
+        for attempt in retries(delay=2, timeout=60):
             with attempt:
-                ui.wait_for_element_to_be_visible(
-                    select_type=SelectBy.CSS_SELECTOR,
-                    element="[data-testid='data-testid explore toolbar']"
-                    ", [class*='explore']"
-                    ", [data-testid='data-testid Explore']",
+                # flushing every log also flushes trace_log, which can take over a minute
+                clickhouse_query(sql="SYSTEM FLUSH LOGS opentelemetry_span_log")
+                # the marker is split so that this check does not match its own spans
+                traces = int(
+                    clickhouse_query(
+                        sql="SELECT uniqExact(trace_id) FROM system.opentelemetry_span_log "
+                        "WHERE finish_date >= yesterday() AND arrayExists("
+                        f"v -> position(v, concat('spans_', '{run_id}')) > 0, mapValues(attribute))"
+                    )
                 )
-
-    with And("running queries to generate trace spans"):
-        # Run several queries through Explore to generate traces in opentelemetry_span_log
-        queries = [
-            "SELECT count() FROM numbers(100000)",
-            "SELECT now(), number FROM numbers(10)",
-            "SELECT sleep(0.1), number FROM numbers(3)",
-            "SYSTEM FLUSH LOGS",
-        ]
-        for query in queries:
-            with By(f"running query: {query}"):
-                # Find the Monaco editor input and enter the query
-                try:
-                    editor_input = driver.find_element(
-                        SelectBy.XPATH,
-                        "//*[@class='inputarea monaco-mouse-cursor-text']",
-                    )
-                    editor_input.send_keys(Keys.CONTROL, "a")
-                    editor_input.send_keys(query)
-                except Exception:
-                    debug(f"Could not find Monaco editor, trying alternative input")
-
-                # Click Run query button
-                try:
-                    run_button = driver.find_element(
-                        SelectBy.CSS_SELECTOR,
-                        "[data-testid='data-testid RefreshPicker run button']",
-                    )
-                    run_button.click()
-                except Exception:
-                    # Try alternative selector
-                    run_button = driver.find_element(
-                        SelectBy.XPATH,
-                        "//button[contains(text(), 'Run query') or @aria-label='Run query']",
-                    )
-                    run_button.click()
-
-                time.sleep(2)
+                assert traces >= len(queries), error(f"traces found: {traces}")
 
 
 @TestScenario

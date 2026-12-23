@@ -16,20 +16,28 @@ func TestParseTimeZone(t *testing.T) {
 	require.Equal(t, time.UTC, ParseTimeZone("Not/AZone"))
 }
 
-// Documents the current slicing behavior, including the off-by-one on quoted names.
 func TestExtractTimeZoneNameFromFieldType(t *testing.T) {
 	tests := []struct {
 		fieldType string
 		want      string
 	}{
-		{"DateTime('UTC')", "TC"},
+		{"DateTime('UTC')", "UTC"},
 		{"DateTime(' UTC')", "UTC"},
+		{"DateTime('America/New_York')", "America/New_York"},
+		{"Date('UTC')", "UTC"},
 		{"Date(' UTC')", "UTC"},
 		{"DateTime64('3', 'UTC')", "UTC"},
-		{"DateTime64(3,'Europe/Moscow')", ""},
+		{"DateTime64(3,'Europe/Moscow')", "Europe/Moscow"},
+		{"DateTime64(3, 'America/New_York')", "America/New_York"},
+		{"DateTime64(9, 'America/New_York')", "America/New_York"},
+		{"DateTime64(6, 'Etc/GMT+3')", "Etc/GMT+3"},
+		{"Nullable(DateTime('America/New_York'))", "America/New_York"},
+		{"Nullable(DateTime64(3, 'America/New_York'))", "America/New_York"},
+		{"LowCardinality(Nullable(DateTime64(6, 'Etc/GMT+3')))", "Etc/GMT+3"},
 		{"Array(DateTime(' UTC'))", "UTC"},
 		{"Array(String)", ""},
 		{"DateTime", ""},
+		{"DateTime64(3)", ""},
 		{"String", ""},
 	}
 	for _, tt := range tests {
@@ -41,7 +49,11 @@ func TestExtractTimeZoneNameFromFieldType(t *testing.T) {
 
 func TestFetchTimeZoneFromFieldType(t *testing.T) {
 	server := ParseTimeZone("Europe/Moscow")
-	require.Equal(t, time.UTC, fetchTimeZoneFromFieldType("DateTime(' UTC')", server))
+	ny := ParseTimeZone("America/New_York")
+	require.Equal(t, time.UTC, fetchTimeZoneFromFieldType("DateTime('UTC')", server))
+	require.Equal(t, ny, fetchTimeZoneFromFieldType("DateTime('America/New_York')", server))
+	require.Equal(t, ny, fetchTimeZoneFromFieldType("DateTime64(3, 'America/New_York')", server))
+	require.Equal(t, ny, fetchTimeZoneFromFieldType("Nullable(DateTime('America/New_York'))", server))
 	require.Equal(t, server, fetchTimeZoneFromFieldType("DateTime", server))
 }
 
@@ -146,8 +158,12 @@ func TestParseValueOptimized(t *testing.T) {
 		{"decimal", "v", "Decimal(10,2)", json.Number("1.23"), true, 1.23},
 		{"fixed string", "v", "FixedString(3)", "abc", true, "abc"},
 		{"enum", "v", "Enum8('a' = 1)", "a", true, "a"},
+		{"datetime64 0", "d", "DateTime64(0)", "2024-01-15 10:00:00", true, time.Date(2024, 1, 15, 10, 0, 0, 0, tz)},
 		{"datetime64 3", "d", "DateTime64(3)", "2024-01-15 10:00:00.123", true, time.Date(2024, 1, 15, 10, 0, 0, 123000000, tz)},
 		{"datetime64 6", "d", "DateTime64(6)", "2024-01-15 10:00:00.123456", true, time.Date(2024, 1, 15, 10, 0, 0, 123456000, tz)},
+		{"datetime64 6 tz with 3", "d", "DateTime64(6, 'Etc/GMT+3')", "2024-01-15 10:00:00.123456", true, time.Date(2024, 1, 15, 10, 0, 0, 123456000, tz)},
+		{"datetime64 9", "d", "DateTime64(9)", "2024-01-15 10:00:00.123456789", true, time.Date(2024, 1, 15, 10, 0, 0, 123456789, tz)},
+		{"datetime64 9 with tz", "d", "DateTime64(9, 'America/New_York')", "2024-01-15 10:00:00.123456789", true, time.Date(2024, 1, 15, 10, 0, 0, 123456789, tz)},
 		{"datetime", "d", "DateTime", "2024-01-15 10:00:00", true, time.Date(2024, 1, 15, 10, 0, 0, 0, tz)},
 		{"date", "d", "Date", "2024-01-15", true, time.Date(2024, 1, 15, 0, 0, 0, 0, tz)},
 		{"unknown compound json fallback", "v", "Array(String)", []interface{}{"a"}, true, `["a"]`},

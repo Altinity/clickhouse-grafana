@@ -520,6 +520,61 @@ func TestProcessAdhocFilters_TypeAwareQuoting(t *testing.T) {
 	}
 }
 
+// TestProcessAdhocFilters_NegativeNumericValues verifies that negative
+// numeric string values stay unquoted on signed numeric columns
+// (Int/Float/Decimal scalars, Map values and Array elements), instead of
+// being quoted as '-5' / '-3.14' which ClickHouse rejects with
+// ILLEGAL_TYPE_OF_ARGUMENT / NO_COMMON_TYPE. Unsigned columns and
+// string columns keep quoting negative-looking values.
+func TestProcessAdhocFilters_NegativeNumericValues(t *testing.T) {
+	columns := map[string]string{
+		"delta":    "Int64",
+		"small":    "Int8",
+		"ratio":    "Float32",
+		"price":    "Decimal(10, 2)",
+		"nullable": "Nullable(Int32)",
+		"count":    "UInt64",
+		"label":    "String",
+		"metrics":  "Map(String, Int64)",
+		"scores":   "Map(String, Float64)",
+		"ids":      "Array(Int64)",
+		"vals":     "Array(Float64)",
+		"uids":     "Array(UInt64)",
+	}
+
+	tests := []struct {
+		name   string
+		filter AdhocFilter
+		want   string
+	}{
+		{"negative int", AdhocFilter{Key: "delta", Operator: "=", Value: "-5"}, "delta = -5"},
+		{"negative Int8", AdhocFilter{Key: "small", Operator: ">", Value: "-5"}, "small > -5"},
+		{"negative float", AdhocFilter{Key: "ratio", Operator: "<", Value: "-3.14"}, "ratio < -3.14"},
+		{"negative decimal", AdhocFilter{Key: "price", Operator: "=", Value: "-3.14"}, "price = -3.14"},
+		{"negative Nullable int", AdhocFilter{Key: "nullable", Operator: "=", Value: "-5"}, "nullable = -5"},
+		{"negative unsigned stays quoted", AdhocFilter{Key: "count", Operator: "=", Value: "-5"}, "count = '-5'"},
+		{"negative on String stays quoted", AdhocFilter{Key: "label", Operator: "=", Value: "-5"}, "label = '-5'"},
+		{"non-numeric on signed stays quoted", AdhocFilter{Key: "delta", Operator: "=", Value: "-abc"}, "delta = '-abc'"},
+		{"negative Map Int value", AdhocFilter{Key: "metrics['n']", Operator: "=", Value: "-5"}, "metrics['n'] = -5"},
+		{"negative Map Float value", AdhocFilter{Key: "scores['r']", Operator: "=", Value: "-3.14"}, "scores['r'] = -3.14"},
+		{"negative string elements on Array(Int64)", AdhocFilter{Key: "ids", Operator: "=", Value: `["-5", "-3.14", "7"]`}, "ids = [-5, -3.14, 7]"},
+		{"negative string elements on Array(Float64)", AdhocFilter{Key: "vals", Operator: "=", Value: `["-3.14"]`}, "vals = [-3.14]"},
+		{"negative string elements on Array(UInt64) stay quoted", AdhocFilter{Key: "uids", Operator: "=", Value: `["-5"]`}, "uids = ['-5']"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			result := ProcessAdhocFilters([]AdhocFilter{tt.filter}, "default", "logs", columns)
+			if len(result) != 1 {
+				t.Fatalf("expected 1 condition, got %d: %v", len(result), result)
+			}
+			if result[0] != tt.want {
+				t.Errorf("got %q, want %q", result[0], tt.want)
+			}
+		})
+	}
+}
+
 // TestLeafTypeForKey verifies the helper that resolves the leaf ClickHouse type
 // for a filter key expression.
 func TestLeafTypeForKey(t *testing.T) {

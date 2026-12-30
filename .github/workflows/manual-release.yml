@@ -191,6 +191,16 @@ jobs:
           msg="prepare to new release, ${cfg}"
           git diff-index --quiet HEAD || git commit -s -m "${msg}"
 
+      - name: Validate plugin
+        # Same check as in release.yml, but before anything is pushed: a
+        # vulnerable dependency stops the release here, with no tag burned.
+        run: |
+          plugin_id="$(jq -r .id dist/plugin.json)"
+          pkg="$(mktemp -d)"
+          cp -r dist "${pkg}/${plugin_id}"
+          (cd "${pkg}" && zip -qr plugin.zip "${plugin_id}")
+          ./scripts/validate-plugin.sh "${pkg}/plugin.zip"
+
       - name: Push commit and tag
         env:
           NEW_VERSION: ${{ steps.bump.outputs.new-version }}

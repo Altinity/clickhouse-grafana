@@ -3,7 +3,8 @@
 ## Enhancements:
 
 - remove the `jsonData.dataSourceUrl` workaround: the `xHeaderKey` and `xClickHouseSSLCertificateAuth` plugin routes now use `{{ .URL }}` (supported since Grafana 10.4.0, https://github.com/grafana/grafana/pull/80858), so provisioned datasources no longer need to duplicate `url` into `jsonData.dataSourceUrl`; an existing `dataSourceUrl` value is ignored, fix https://github.com/Altinity/clickhouse-grafana/issues/971, https://github.com/Altinity/clickhouse-grafana/pull/972
-- upgrade JS and Go dependencies to fix security alerts (`dompurify` 3.5.1, `papaparse` 5.7.2, `cross-spawn` 7.1.2, `ua-parser-js` 1.0.42, `websocket-driver` 0.8.3, `terser` 5.51.4, `go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc` 1.48.0)
+- upgrade JS and Go dependencies to fix security alerts (`dompurify` 3.5.1, `papaparse` 5.7.2, `cross-spawn` 7.1.2, `ua-parser-js` 1.0.42, `websocket-driver` 0.8.3, `terser` 5.51.4, `parse5` 8.1.1, `ws` 8.23.4, `minimatch` 11.0.31, `glob` 14.0.9, `golang.org/x/net` 0.65.0, `go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc` 1.48.0)
+- run the Grafana plugin validator together with the source code in the release workflows, so vulnerable dependencies are found before the plugin is submitted to the Grafana catalog
 - test infrastructure: adapt testflows to the query editor rework in Grafana 13.2 – 13.4, switch to the `clickhouse-server:latest-ubuntu` image, make the flamegraph and tracing tests generate their own traces, and fix flaky datasource setup tests (wait for the rename to be saved before "Save & test", wait for the default values options to load), https://github.com/Altinity/clickhouse-grafana/pull/969
 
 ## Fixes:

@@ -105,21 +105,7 @@ jobs:
           echo "checksum=$(cat ./${{ steps.metadata.outputs.archive-checksum }} | cut -d' ' -f1)" >> $GITHUB_OUTPUT
 
       - name: Validate plugin
-        run: |
-          VALIDATOR_TAG=$(curl -sL https://github.com/grafana/plugin-validator/releases/latest -H "Accept: application/json" | jq -r .tag_name)
-          # tag looks like `plugin-validator/v0.45.3`, but the asset name only contains the bare version `0.45.3`
-          VALIDATOR_VERSION="${VALIDATOR_TAG##*/}"
-          VALIDATOR_VERSION="${VALIDATOR_VERSION#v}"
-          VALIDATOR_ARCH=$(dpkg --print-architecture)
-          mkdir -p ./plugin-validator/
-          pushd ./plugin-validator/
-          VALIDATOR_URL="https://github.com/grafana/plugin-validator/releases/download/${VALIDATOR_TAG}/plugin-validator_${VALIDATOR_VERSION}_linux_${VALIDATOR_ARCH}.tar.gz"
-          echo ${VALIDATOR_URL}
-          curl -L ${VALIDATOR_URL} | tar -xz -C .
-          curl -L https://github.com/grafana/plugin-validator/raw/main/config/strict.yaml -o strict.yaml
-          popd
-          ./plugin-validator/plugincheck2 -config ./plugin-validator/strict.yaml ${{ steps.metadata.outputs.archive }}
-      #          ./plugin-validator/plugincheck2 -config ./plugin-validator/strict.yaml -strict ${{ steps.metadata.outputs.archive }}
+        run: ./scripts/validate-plugin.sh ${{ steps.metadata.outputs.archive }}
 
       - name: Create changelog
         id: changelog

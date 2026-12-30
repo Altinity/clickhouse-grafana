@@ -1,9 +1,21 @@
-# Unreleased
+# 3.6.1 (2026-12-30)
+
+## Enhancements:
+
+- remove the `jsonData.dataSourceUrl` workaround: the `xHeaderKey` and `xClickHouseSSLCertificateAuth` plugin routes now use `{{ .URL }}` (supported since Grafana 10.4.0, https://github.com/grafana/grafana/pull/80858), so provisioned datasources no longer need to duplicate `url` into `jsonData.dataSourceUrl`; an existing `dataSourceUrl` value is ignored, fix https://github.com/Altinity/clickhouse-grafana/issues/971, https://github.com/Altinity/clickhouse-grafana/pull/972
+- upgrade JS and Go dependencies to fix security alerts (`dompurify` 3.5.1, `papaparse` 5.7.2, `cross-spawn` 7.1.2, `ua-parser-js` 1.0.42, `websocket-driver` 0.8.3, `terser` 5.51.4, `go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc` 1.48.0)
+- test infrastructure: adapt testflows to the query editor rework in Grafana 13.2 – 13.4, switch to the `clickhouse-server:latest-ubuntu` image, make the flamegraph and tracing tests generate their own traces, and fix flaky datasource setup tests (wait for the rename to be saved before "Save & test", wait for the default values options to load), https://github.com/Altinity/clickhouse-grafana/pull/969
 
 ## Fixes:
 
-- remove the `jsonData.dataSourceUrl` workaround: the `xHeaderKey` and `xClickHouseSSLCertificateAuth` plugin routes now use `{{ .URL }}` (supported since Grafana 10.4.0, https://github.com/grafana/grafana/pull/80858), so provisioned datasources no longer need to duplicate `url` into `jsonData.dataSourceUrl`; an existing `dataSourceUrl` value is ignored, fix https://github.com/Altinity/clickhouse-grafana/issues/971
+- fix the panel editor crashing with React error #185 (`Maximum update depth exceeded`) on Grafana >= 13.4: the SQL editor kept its own copy of the query text and got into an endless update loop with Grafana, now the panel query is the only source of the editor text, https://github.com/Altinity/clickhouse-grafana/pull/969
+- fix the query editor sending a macro interpolation request to the backend on every render and resetting the `Reformatted Query` toggle, https://github.com/Altinity/clickhouse-grafana/pull/969
+- fix "Show generated SQL" showing the raw query with unexpanded macros in the template variable editor on Grafana >= 13.2, https://github.com/Altinity/clickhouse-grafana/pull/969
+- fix wrong time values in backend queries (alerting, Grafana SQL expressions) for `DateTime` / `DateTime64` columns with an explicit timezone: `DateTime('America/New_York')`, `DateTime64(3, 'America/New_York')` and their `Nullable` / `LowCardinality` variants were parsed as UTC or in the server timezone instead of the column timezone, https://github.com/Altinity/clickhouse-grafana/pull/974, thanks https://github.com/pcbeingused33
+- fix `DateTime64` values turning into `1970-01-01` in backend queries for precisions other than 3 and 6 (e.g. `DateTime64(9)`) and for timezone names containing `3` (e.g. `DateTime64(6, 'Etc/GMT+3')`), https://github.com/Altinity/clickhouse-grafana/pull/974, thanks https://github.com/pcbeingused33
+- fix adhoc filters quoting negative numbers (`'-5'` instead of `-5`) on signed numeric columns (`Int*`, `Float*`, `Decimal*`, including `Nullable`, `Map` values and `Array` elements), which ClickHouse rejected with `ILLEGAL_TYPE_OF_ARGUMENT` / `NO_COMMON_TYPE`, https://github.com/Altinity/clickhouse-grafana/pull/975, thanks https://github.com/pcbeingused33
 - fix `Duplicate key ... encountered` error when a response contains both 64-bit integers and a `Map` value with repeated keys (e.g. `system.opentelemetry_span_log.attribute` of a cancelled query in the Trace panel): the last value wins, same as native `JSON.parse`
+- fix the broken Grafana backend plugin documentation link in `CONTRIBUTING.md`, https://github.com/Altinity/clickhouse-grafana/pull/970, thanks https://github.com/ChetanChekuri
 
 # 3.6.0 (2026-11-17)
 

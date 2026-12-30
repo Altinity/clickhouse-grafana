@@ -95,6 +95,18 @@ def enter_name_into_name_field(self, datasource_name):
     rename_input.send_keys(datasource_name)
     rename_input.send_keys(Keys.ENTER)
 
+    # The rename is saved by its own PUT, which carries the datasource version.
+    # Clicking "Save & test" before it completes sends a second PUT with the same
+    # version, and Grafana rejects the later one with 409 Conflict, so either the
+    # settings or the new name are lost. The title with the pencil replaces the
+    # input only after the rename is saved.
+    with By("waiting for the rename to be saved"):
+        ui.wait_for_element_to_be_visible(
+            select_type=SelectBy.XPATH,
+            element=f"//h1[normalize-space(.)='{datasource_name}']/..//button[@aria-label='Edit title']",
+            timeout=30,
+        )
+
 
 @TestStep(When)
 def enter_url_into_url_field(self, url):

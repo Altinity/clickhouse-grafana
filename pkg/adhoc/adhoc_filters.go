@@ -18,6 +18,10 @@ type AdhocFilter struct {
 // numericValueRegex matches an integer or decimal string, optionally with surrounding whitespace.
 var numericValueRegex = regexp.MustCompile(`^\s*\d+(\.\d+)?\s*$`)
 
+// signedNumericValueRegex additionally allows a leading minus, for signed
+// numeric types (Int/Float/Decimal) whose values may be negative.
+var signedNumericValueRegex = regexp.MustCompile(`^\s*-?\d+(\.\d+)?\s*$`)
+
 // formatAdhocScalar quotes a scalar value for SQL.
 func formatAdhocScalar(v interface{}) string {
 	switch val := v.(type) {
@@ -80,7 +84,7 @@ func formatArrayElement(e interface{}, elemType string) string {
 		case json.Number:
 			return ev.String()
 		case string:
-			if numericValueRegex.MatchString(ev) {
+			if matchesNumericValue(ev, elemType) {
 				return ev
 			}
 			return fmt.Sprintf("'%s'", strings.ReplaceAll(ev, "'", "''"))
@@ -259,6 +263,31 @@ func isNumericFamily(t string) bool {
 		strings.HasPrefix(stripped, "Decimal")
 }
 
+// isSignedNumericFamily returns true if t is a signed numeric ClickHouse
+// type (Int*/Float*/Decimal*, looking through Nullable(...)), i.e. one
+// whose values may be negative.
+func isSignedNumericFamily(t string) bool {
+	stripped := stripNullable(t)
+	for _, prefix := range []string{"Int", "Float"} {
+		if strings.HasPrefix(stripped, prefix) && len(stripped) > len(prefix) {
+			if c := stripped[len(prefix)]; c >= '0' && c <= '9' {
+				return true
+			}
+		}
+	}
+	return strings.HasPrefix(stripped, "Decimal")
+}
+
+// matchesNumericValue reports whether s is an integer/decimal string for
+// the given numeric ClickHouse type, allowing a leading minus only for
+// signed types.
+func matchesNumericValue(s, chType string) bool {
+	if isSignedNumericFamily(chType) {
+		return signedNumericValueRegex.MatchString(s)
+	}
+	return numericValueRegex.MatchString(s)
+}
+
 // formatAdhocValue formats a filter value for SQL with type-aware quoting.
 // When leafType is "", it delegates to formatAdhocScalar.
 func formatAdhocValue(v interface{}, leafType string) string {
@@ -292,7 +321,7 @@ func formatAdhocValue(v interface{}, leafType string) string {
 
 	// Numeric-family leaf: numeric-looking strings stay unquoted, everything else quoted.
 	if s, ok := v.(string); ok && isNumericFamily(leafType) {
-		if numericValueRegex.MatchString(s) {
+		if matchesNumericValue(s, leafType) {
 			return s
 		}
 		return fmt.Sprintf("'%s'", strings.ReplaceAll(s, "'", "''"))

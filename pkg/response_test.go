@@ -293,3 +293,60 @@ func TestAnalyzeColumnPrecisionNeeds(t *testing.T) {
 	_, tracked := needs["skip"]
 	require.False(t, tracked, "columns without known integer type are not tracked")
 }
+
+func TestToFramesDateTimeTimeZoneAndPrecision(t *testing.T) {
+	ny := ParseTimeZone("America/New_York")
+	gmtPlus3 := ParseTimeZone("Etc/GMT+3")
+
+	tests := []struct {
+		name      string
+		fieldType string
+		raw       string
+		want      time.Time
+	}{
+		{
+			name:      "DateTime with timezone",
+			fieldType: "DateTime('America/New_York')",
+			raw:       "2024-01-15 10:00:00",
+			want:      time.Date(2024, 1, 15, 10, 0, 0, 0, ny),
+		},
+		{
+			name:      "DateTime64(3) with timezone",
+			fieldType: "DateTime64(3, 'America/New_York')",
+			raw:       "2024-01-15 10:00:00.123",
+			want:      time.Date(2024, 1, 15, 10, 0, 0, 123000000, ny),
+		},
+		{
+			name:      "DateTime64(9) with timezone",
+			fieldType: "DateTime64(9, 'America/New_York')",
+			raw:       "2024-01-15 10:00:00.123456789",
+			want:      time.Date(2024, 1, 15, 10, 0, 0, 123456789, ny),
+		},
+		{
+			name:      "DateTime64(6) with Etc/GMT+3",
+			fieldType: "DateTime64(6, 'Etc/GMT+3')",
+			raw:       "2024-01-15 10:00:00.123456",
+			want:      time.Date(2024, 1, 15, 10, 0, 0, 123456000, gmtPlus3),
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := &Response{
+				ctx: context.Background(),
+				Meta: []*FieldMeta{
+					{Name: "event_time", Type: tt.fieldType},
+					{Name: "v", Type: "Float64"},
+				},
+				Data: []map[string]interface{}{
+					{"event_time": tt.raw, "v": 1.0},
+				},
+			}
+			frames, err := r.toFrames(&Query{RefId: "A"}, fetchUTC)
+			require.NoError(t, err)
+			require.Len(t, frames, 1)
+			got := frames[0].Fields[0].At(0).(time.Time)
+			require.True(t, tt.want.Equal(got), "expected %v, got %v", tt.want, got)
+		})
+	}
+}

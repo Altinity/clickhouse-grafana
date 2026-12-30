@@ -17,16 +17,9 @@ import (
 var datePrefix = "Date"
 var dateTimePrefix = "DateTime"
 var dateTime64Prefix = "DateTime64"
-var timeZonePrefix = "('"
-var timeZone64Separator = ","
-var dateTZPrefix = datePrefix + timeZonePrefix
-var dateTimeTZPrefix = dateTimePrefix + timeZonePrefix
-var dateTime64TZPrefix = dateTime64Prefix + timeZonePrefix
 
 var dateLayout = "2006-01-02"
 var dateTimeLayout = dateLayout + " 15:04:05"
-var dateTime64Layout3 = dateTimeLayout + ".000"
-var dateTime64Layout6 = dateTimeLayout + ".000000"
 
 type FetchTZFunc = func(ctx context.Context) *time.Location
 type Value interface{}
@@ -41,22 +34,13 @@ func ParseTimeZone(tz string) *time.Location {
 	}
 }
 
-var dateTimeTypeRE = regexp.MustCompile(`(Date\([^)]+\)|DateTime\([^)]+\)|DateTime64\([^)]+\))`)
+var dateTimeTZRE = regexp.MustCompile(`(?:Date(?:32)?|DateTime|DateTime64)\((?:\s*'?\d+'?\s*,\s*)?'([^']+)'\s*\)`)
 
 func extractTimeZoneNameFromFieldType(fieldType string) string {
-	tz := ""
-	if strings.HasPrefix(fieldType, dateTZPrefix) {
-		tz = fieldType[len(dateTZPrefix)+1 : len(fieldType)-2]
-	} else if strings.HasPrefix(fieldType, dateTimeTZPrefix) {
-		tz = fieldType[len(dateTimeTZPrefix)+1 : len(fieldType)-2]
-	} else if strings.HasPrefix(fieldType, dateTime64TZPrefix) && strings.Contains(fieldType, timeZone64Separator) {
-		tz = fieldType[strings.Index(fieldType, timeZone64Separator)+3 : len(fieldType)-2]
-	} else if complexTypeRE.MatchString(fieldType) {
-		if matches := dateTimeTypeRE.FindAllStringSubmatch(fieldType, 1); len(matches) > 0 {
-			return extractTimeZoneNameFromFieldType(matches[0][1])
-		}
+	if matches := dateTimeTZRE.FindStringSubmatch(fieldType); len(matches) > 1 {
+		return strings.Trim(matches[1], " \t\v\n\r")
 	}
-	return strings.Trim(tz, " \t\v\n\r")
+	return ""
 }
 
 func fetchTimeZoneFromFieldType(fieldType string, tzFromServer *time.Location) *time.Location {
@@ -550,10 +534,6 @@ func ParseValueOptimized(fieldName string, fieldType string, tz *time.Location, 
 				return parseFloatValue(value, isNullable)
 			} else if strings.HasPrefix(fieldType, "FixedString") || strings.HasPrefix(fieldType, "Enum") {
 				return parseStringValue(value, isNullable)
-			} else if strings.HasPrefix(fieldType, dateTime64Prefix) && strings.Contains(fieldType, "3") {
-				return parseDateTimeValue(value, dateTime64Layout3, tz, isNullable)
-			} else if strings.HasPrefix(fieldType, dateTime64Prefix) && strings.Contains(fieldType, "6") {
-				return parseDateTimeValue(value, dateTime64Layout6, tz, isNullable)
 			} else if strings.HasPrefix(fieldType, dateTimePrefix) {
 				return parseDateTimeValue(value, dateTimeLayout, tz, isNullable)
 			} else if strings.HasPrefix(fieldType, datePrefix) {

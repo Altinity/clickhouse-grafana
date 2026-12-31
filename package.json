@@ -39,7 +39,6 @@
     "@types/node": "^25.4.0",
     "@types/pako": "^2.0.4",
     "copy-webpack-plugin": "^14.0.0",
-    "crypto-browserify": "^3.12.1",
     "css-loader": "^7.1.4",
     "eslint-webpack-plugin": "^5.0.3",
     "fake-indexeddb": "^6.2.5",
@@ -49,7 +48,6 @@
     "istanbul": "^0.4.5",
     "jest": "^30.3.0",
     "jest-environment-jsdom": "^30.3.0",
-    "node-polyfill-webpack-plugin": "^4.1.0",
     "nyc": "^18.0.0",
     "prettier": "^3.8.1",
     "replace-in-file-webpack-plugin": "^1.0.6",
@@ -111,6 +109,9 @@
     },
     "fork-ts-checker-webpack-plugin": {
       "minimatch": "3.1.5"
+    },
+    "i18next-pseudo": {
+      "i18next": "^26.3.6"
     }
   }
 }

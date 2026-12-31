@@ -4,7 +4,7 @@ on:
   push:
     tags:
       - v*.*.*
-  # started explicitly by Manual Release: the tag is pushed with the
+  # started explicitly by Push release tag: the tag is pushed with the
   # repository GITHUB_TOKEN, and such events do not cascade into workflows
   workflow_dispatch: {}
 

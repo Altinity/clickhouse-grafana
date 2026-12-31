@@ -1,5 +1,5 @@
-name: Manual Release
-run-name: manual release (${{ inputs.bump }})
+name: Push release tag
+run-name: push release tag (${{ inputs.bump }})
 
 # Manual clone of ./release.sh: version bump -> commit -> build -> sign -> tag.
 #
@@ -41,7 +41,7 @@ permissions:
 
 # Releases must not run in parallel: the second run waits for the first.
 concurrency:
-  group: manual-release
+  group: push-release-tag
   cancel-in-progress: false
 
 jobs:

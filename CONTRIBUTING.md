@@ -195,10 +195,10 @@ Requires `docker compose` and a personal `.release_env` (see
 ./release.sh patch
 ```
 
-### From GitHub Actions, with Manual Release
+### From GitHub Actions, with Push release tag
 
-Actions tab -> **Manual Release** -> **Run workflow** -> pick `patch`, `minor` or `major`.
-The workflow ([manual-release.yml](./.github/workflows/manual-release.yml)) bumps the
+Actions tab -> **Push release tag** -> **Run workflow** -> pick `patch`, `minor` or `major`.
+The workflow ([push-release-tag.yml](./.github/workflows/push-release-tag.yml)) bumps the
 version, builds and signs the plugin, commits, tags, pushes, and finally starts the
 release workflow for that tag. It is the same sequence as `release.sh`, with a few
 differences worth knowing:

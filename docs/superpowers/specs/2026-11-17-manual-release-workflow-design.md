@@ -1,7 +1,7 @@
 # Manual release from GitHub Actions
 
 Date: 2026-11-17
-Status: approved and implemented (`.github/workflows/manual-release.yml`)
+Status: approved and implemented (`.github/workflows/push-release-tag.yml`)
 
 Verified: `actionlint` is clean, and the git sequence was replayed locally on a copy of
 this repository against a bare remote — bump commit `Bump version: 3.5.0 → 3.5.1`,
@@ -75,9 +75,9 @@ run needs an explicit dispatch.
 
 ## Design
 
-New file `.github/workflows/manual-release.yml`, one job on `ubuntu-latest`,
+New file `.github/workflows/push-release-tag.yml`, one job on `ubuntu-latest`,
 `permissions: contents: write` + `actions: write`,
-`concurrency.group: manual-release` so releases cannot overlap.
+`concurrency.group: push-release-tag` so releases cannot overlap.
 
 | Step                                                                                                    | release.sh counterpart                                                                                   |
 | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
@@ -113,5 +113,5 @@ without it the explicit start is impossible.
 
 - `bump2version` is pinned in `overrides` through `js-yaml@3` / `js-yaml@4`; both were
   pinned to vulnerable releases (3.15.0 / 4.3.0) and are now 3.15.2 / 4.3.2.
-- `release.yml` triggers on `v*.*.*`; `manual-release.yml` enforces the same shape before
+- `release.yml` triggers on `v*.*.*`; `push-release-tag.yml` enforces the same shape before
   pushing.

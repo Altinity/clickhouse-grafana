@@ -19,9 +19,7 @@ export interface Field {
 export const convertTimezonedDateToUTC = (localDateTime, timeZone) => {
   // Define supported datetime formats
   const formats = [
-    'yyyy-MM-dd HH:mm:ss.SSS',
-    'yyyy-MM-dd HH:mm:ss.SSSSSS',
-    'yyyy-MM-dd HH:mm:ss.SSSSSSSSS',
+    'yyyy-MM-dd HH:mm:ss.u', // any DateTime64 precision
     'yyyy-MM-dd HH:mm:ss',
     'MM/dd/yyyy HH:mm',
     'dd-MM-yyyy HH:mm:ss',
@@ -47,9 +45,7 @@ export const convertTimezonedDateToUTC = (localDateTime, timeZone) => {
 export const convertTimezonedDateToUnixTimestamp = (localDateTime, timeZone) => {
   // Define supported datetime formats
   const formats = [
-    'yyyy-MM-dd HH:mm:ss.SSS',
-    'yyyy-MM-dd HH:mm:ss.SSSSSS',
-    'yyyy-MM-dd HH:mm:ss.SSSSSSSSS',
+    'yyyy-MM-dd HH:mm:ss.u', // any DateTime64 precision
     'yyyy-MM-dd HH:mm:ss',
     'MM/dd/yyyy HH:mm',
     'dd-MM-yyyy HH:mm:ss',

@@ -15,6 +15,18 @@ describe('convertTimezonedDate helpers', () => {
     expect(convertTimezonedDateToUnixTimestamp('2024-01-15 12:00:00', 'UTC')).toBe(Date.UTC(2024, 0, 15, 12));
   });
 
+  it.each([
+    ['2024-01-15 12:00:00.1', 100],
+    ['2024-01-15 12:00:00.12', 120],
+    ['2024-01-15 12:00:00.012', 12],
+    ['2024-01-15 12:00:00.123456', 123],
+    ['2024-01-15 12:00:00.123456789', 123],
+  ])('reads %s, whatever the DateTime64 precision', (value, ms) => {
+    const expected = Date.UTC(2024, 0, 15, 11, 0, 0, ms);
+    expect(convertTimezonedDateToUnixTimestamp(value, 'Europe/Berlin')).toBe(expected);
+    expect(convertTimezonedDateToUTC(value, 'Europe/Berlin')).toBe(new Date(expected).toISOString());
+  });
+
   it.each([['convertTimezonedDateToUTC', convertTimezonedDateToUTC], ['convertTimezonedDateToUnixTimestamp', convertTimezonedDateToUnixTimestamp]])(
     '%s throws on invalid input',
     (_name, fn: any) => {
